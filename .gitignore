@@ -1,0 +1,17 @@
+# Environnement virtuel Python (C'est lui qui contient les gros fichiers)
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Variables d'environnement (Sécurité)
+.env
+
+# Fichiers vidéos et audios temporaires
+*.mp4
+*.mp3
+temp_video_source.mp4
+temp_audio_extracted.mp3
+
+# Dossier de sortie
+output_shorts/

@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+ffmpeg-python
+openai-whisper
+groq
+google-genai
+python-multipart
+python-dotenv

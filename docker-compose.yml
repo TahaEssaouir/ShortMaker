@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      # Synchronise le dossier du conteneur avec un dossier visible sur le PC
+      - ./output_shorts:/app/output_shorts
+    env_file:
+      - .env
+
+  frontend:
+    build: ./shortmaker-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - backend
