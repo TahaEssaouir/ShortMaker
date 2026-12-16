@@ -1,8 +1,9 @@
-fastapi
-uvicorn
-ffmpeg-python
-openai-whisper
-groq
-google-genai
-python-multipart
-python-dotenv
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+groq==1.7.0
+google-genai==3.7.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+opencv-contrib-python-headless==5.1.0.95
+numpy==2.5.5
+requests==2.34.2

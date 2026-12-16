@@ -1,21 +1,56 @@
-version: '3.8'
-
+name: shortmaker
 services:
   backend:
-    build: .
+    build:
+      context: .
+      args:
+        WITH_PYANNOTE: ${WITH_PYANNOTE:-0}
+    init: true
+    env_file: .env
+    environment:
+      SHORTMAKER_DATA_DIR: /app/data
+      SHORTMAKER_MODEL_DIR: /app/models
+      SHORTMAKER_OUTPUT_DIR: /app/output_shorts
+      HF_HOME: /app/models/huggingface
+      PYANNOTE_CACHE: /app/models/pyannote
+      TORCH_HOME: /app/models/torch
+      SHORTMAKER_ALLOWED_ORIGINS: "${SHORTMAKER_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_PORT:-3000},http://127.0.0.1:${FRONTEND_PORT:-3000}}"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
-      # Synchronise le dossier du conteneur avec un dossier visible sur le PC
-      - ./output_shorts:/app/output_shorts
-    env_file:
-      - .env
+      - data:/app/data
+      - models:/app/models
+      - outputs:/app/output_shorts
+    networks: [studio]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3).close()"]
+      start_period: 4m
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   frontend:
-    build: ./shortmaker-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    build:
+      context: ./shortmaker-frontend
+      args:
+        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://127.0.0.1:${BACKEND_PORT:-8000}}"
+    init: true
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    networks: [studio]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      start_period: 20s
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  studio:
+volumes:
+  data:
+  models:
+  outputs:

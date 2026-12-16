@@ -1,307 +1,640 @@
 "use client";
 
-import { useEffect, useState, DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-const API_URL = "http://127.0.0.1:8000";
-const SESSION_RESULT_KEY = "shortmaker-processing-result";
+import { FaceFocusPanel } from "@/components/face-focus-panel";
+import { Header } from "@/components/header";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Film,
+  ScanFace,
+  Scissors,
+  Sparkles,
+  UploadCloud,
+  Zap,
+} from "@/components/icons";
+import { ProcessingTracker } from "@/components/processing-tracker";
+import { SettingsPanel } from "@/components/settings-panel";
+import { ShortsGallery } from "@/components/shorts-gallery";
+import { ToastViewport, useToasts } from "@/components/toast";
+import { UploadZone, validateVideoFile } from "@/components/upload-zone";
+import { VideoPreview } from "@/components/video-preview";
+import { Badge } from "@/components/ui";
+import { useJobProgress } from "@/hooks/use-job-progress";
+import { useProfiles } from "@/hooks/use-profiles";
+import { useSystemStatus } from "@/hooks/use-system-status";
+import {
+  ApiError,
+  createJob as createGenerationJob,
+  mediaUrl,
+} from "@/lib/api";
+import type {
+  Job,
+  Quality,
+  TargetMode,
+  VideoMetadata,
+} from "@/lib/types";
+import { inspectVideo } from "@/lib/video";
 
-type DownloadableShort = {
-  titre: string;
-  fichier: string;
-  score: number;
-};
-
-type ProcessingResult = {
-  total_shorts_generated: number;
-  shorts: DownloadableShort[];
-  video_folder_name: string;
-};
-
-const PROCESSING_STEPS = [
-  "Extraction audio...",
-  "Transcription Whisper (Groq) en cours...",
-  "Analyse par Google Gemini IA...",
-  "Découpage des shorts avec FFmpeg...",
+const STEPS = [
+  { label: "Importer", icon: UploadCloud, target: "workspace" },
+  { label: "Cibler", icon: ScanFace, target: "ciblage" },
+  { label: "Générer", icon: Scissors, target: "generation" },
 ];
 
-declare global {
-  interface Window {
-    showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle>;
+const GALLERY_STORAGE_KEY = "shortmaker.gallery.v1";
+
+function loadStoredJobs(): Job[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.sessionStorage.getItem(GALLERY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as Job[]).filter(
+      (item) => item && item.status === "completed" && item.result,
+    );
+  } catch {
+    return [];
   }
 }
 
-export default function Home() {
-  const [file, setFile] = useState<File | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [processingStep, setProcessingStep] = useState(0);
-  const [result, setResult] = useState<ProcessingResult | null>(null);
-  const [selectedShort, setSelectedShort] = useState<DownloadableShort | null>(null);
-  const [error, setError] = useState("");
-  const [downloading, setDownloading] = useState(false);
-  const [sessionLoaded, setSessionLoaded] = useState(false);
+function saveStoredJobs(jobs: Job[]) {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(jobs));
+}
 
-  useEffect(() => {
-    const savedResult = sessionStorage.getItem(SESSION_RESULT_KEY);
-    if (savedResult) {
-      try {
-        const parsedResult = JSON.parse(savedResult) as ProcessingResult;
-        setResult(parsedResult);
-        setSelectedShort(parsedResult.shorts[0] ?? null);
-      } catch {
-        sessionStorage.removeItem(SESSION_RESULT_KEY);
-      }
-    }
-    setSessionLoaded(true);
+function clearStoredJobs() {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.removeItem(GALLERY_STORAGE_KEY);
+}
+
+export default function Home() {
+  const {
+    status,
+    error: statusError,
+    loading: statusLoading,
+    refresh: refreshStatus,
+  } = useSystemStatus();
+  const {
+    profiles,
+    loading: profilesLoading,
+    refresh: refreshProfiles,
+    remove: removeProfile,
+    deletingId,
+  } = useProfiles();
+  const { items: toasts, push, dismiss } = useToasts();
+
+  const [file, setFile] = useState<File | null>(null);
+  const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+  const inspectToken = useRef(0);
+
+  const [mode, setMode] = useState<TargetMode>("auto");
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
+    null,
+  );
+  const [count, setCount] = useState(5);
+  const [quality, setQuality] = useState<Quality>("standard");
+
+  const [jobId, setJobId] = useState<string | null>(null);
+  const { job, error: jobError, live } = useJobProgress(jobId);
+  const [launching, setLaunching] = useState(false);
+  const [history, setHistory] = useState<Job[]>([]);
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(
+    null,
+  );
+  const handledJob = useRef<string | null>(null);
+
+  const refreshHistory = useCallback(async () => {
+    const completed = loadStoredJobs();
+    setHistory(completed);
+    setSelectedHistoryId((current) => {
+      if (current && completed.some((item) => item.id === current)) return current;
+      return completed[0]?.id ?? null;
+    });
   }, []);
 
   useEffect(() => {
-    if (!sessionLoaded) return;
+    const timer = window.setTimeout(() => {
+      void refreshHistory();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshHistory]);
 
-    if (result) {
-      sessionStorage.setItem(SESSION_RESULT_KEY, JSON.stringify(result));
-    } else {
-      sessionStorage.removeItem(SESSION_RESULT_KEY);
-    }
-  }, [result, sessionLoaded]);
+  useEffect(() => {
+    if (!job) return;
+    if (job.status !== "completed" && job.status !== "failed") return;
+    const key = `${job.id}:${job.status}`;
+    const terminalJob = job;
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const droppedFile = e.dataTransfer.files[0];
-      if (droppedFile.name.endsWith('.mp4')) {
-        setFile(droppedFile);
-        setError("");
+    const timer = window.setTimeout(() => {
+      if (handledJob.current === key) return;
+      handledJob.current = key;
+      if (terminalJob.status === "completed") {
+        const total =
+          terminalJob.result?.total_shorts_generated ??
+          terminalJob.options.count;
+        setHistory((current) => {
+          const next = [
+            terminalJob,
+            ...current.filter((item) => item.id !== terminalJob.id),
+          ].slice(0, 20);
+          saveStoredJobs(next);
+          return next;
+        });
+        setSelectedHistoryId(terminalJob.id);
+        push(
+          "success",
+          "Vos Shorts sont prêts",
+          `${total} Short${total > 1 ? "s" : ""} généré${
+            total > 1 ? "s" : ""
+          } et prêt${total > 1 ? "s" : ""} à publier.`,
+        );
       } else {
-        setError("Veuillez importer uniquement un fichier .mp4");
+        push(
+          "error",
+          "Génération interrompue",
+          terminalJob.error ?? "Consultez le détail de l'étape en échec.",
+        );
       }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [job, push, refreshHistory]);
+
+  const activeProfile = useMemo(
+    () => profiles.find((profile) => profile.id === selectedProfileId) ?? null,
+    [profiles, selectedProfileId],
+  );
+  const activeProfileId = activeProfile?.id ?? null;
+
+  const processingJob = useMemo(
+    () =>
+      job && (job.status === "queued" || job.status === "processing")
+        ? job
+        : null,
+    [job],
+  );
+
+  const selectedArchive = useMemo(
+    () =>
+      history.find((item) => item.id === selectedHistoryId) ??
+      history[0] ??
+      null,
+    [history, selectedHistoryId],
+  );
+
+  const displayJob = useMemo(() => {
+    if (processingJob) return null;
+    if (selectedArchive) return selectedArchive;
+    if (job) return job;
+    return null;
+  }, [job, processingJob, selectedArchive]);
+
+  const locked = launching || Boolean(processingJob);
+
+  const disabledReason = useMemo(() => {
+    if (launching) return "Import et préparation de la vidéo…";
+    if (processingJob) return "Une génération est déjà en cours.";
+    if (!file) return "Ajoutez une vidéo pour démarrer.";
+    if (inspecting) return "Lecture des métadonnées de la vidéo…";
+    if (mode === "face" && !activeProfileId) {
+      return "Sélectionnez un profil Target Speaker.";
     }
-  };
-
-  const handleProcessVideo = async () => {
-    if (!file) return;
-    
-    setLoading(true);
-    setProcessingStep(1);
-    setError("");
-    setResult(null);
-    setSelectedShort(null);
-
-    const formData = new FormData();
-    formData.append("file", file);
-    const stepTimer = window.setInterval(() => {
-      setProcessingStep((currentStep) =>
-        currentStep < PROCESSING_STEPS.length ? currentStep + 1 : currentStep,
-      );
-    }, 5000);
-
-    try {
-      const response = await fetch("http://127.0.0.1:8000/process-podcast/", {
-        method: "POST",
-        body: formData, // FormData configure automatiquement les headers multipart
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || "Erreur lors du traitement");
-      }
-
-      const data = await response.json();
-      setProcessingStep(PROCESSING_STEPS.length);
-      setResult(data);
-      if (data.shorts?.length > 0) {
-        setSelectedShort(data.shorts[0]);
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      window.clearInterval(stepTimer);
-      setLoading(false);
-      setProcessingStep(0);
+    if (statusError) {
+      return "Backend injoignable — démarrez le serveur FastAPI.";
     }
-  };
+    if (status && !status.operational) {
+      return "Moteur IA incomplet — vérifiez les services.";
+    }
+    return null;
+  }, [
+    file,
+    inspecting,
+    activeProfileId,
+    launching,
+    mode,
+    processingJob,
+    status,
+    statusError,
+  ]);
 
-  const handleDownloadAll = async () => {
-    if (!result) return;
+  const canGenerate = disabledReason === null;
+  const currentStep = !file || inspecting ? "workspace" : mode === "face" && !activeProfileId ? "ciblage" : "generation";
 
-    if (!window.showDirectoryPicker) {
-      setError("Utilisez Google Chrome ou Microsoft Edge pour choisir un dossier de destination.");
+  const handleVideo = async (next: File) => {
+    const error = validateVideoFile(next);
+    if (error) {
+      push("error", "Fichier non valide", error);
       return;
     }
 
-    setDownloading(true);
-    setError("");
+    if (job && job.status === "completed") {
+      setSelectedHistoryId(job.id);
+    }
+    setJobId(null);
+    handledJob.current = null;
+    setFile(next);
+    setThumbnail(null);
+    setMetadata(null);
+    setInspecting(true);
+    const token = ++inspectToken.current;
 
     try {
-      const destination = await window.showDirectoryPicker();
-      const videoDirectory = await destination.getDirectoryHandle(
-        result.video_folder_name,
-        { create: true },
+      const inspection = await inspectVideo(next);
+      if (inspectToken.current !== token) return;
+      setThumbnail(inspection.thumbnail);
+      setMetadata({
+        duration: inspection.duration,
+        width: inspection.width,
+        height: inspection.height,
+      });
+      if (inspection.duration < 5) {
+        push(
+          "info",
+          "Vidéo très courte",
+          "La durée minimale recommandée est de 5 secondes. L'analyse peut être limitée.",
+        );
+      }
+    } catch {
+      if (inspectToken.current !== token) return;
+      push(
+        "info",
+        "Aperçu indisponible",
+        "Le navigateur ne décode pas cette vidéo, mais le studio peut tout de même l'analyser.",
       );
-
-      for (const short of result.shorts) {
-        const response = await fetch(`${API_URL}${short.fichier}`);
-        if (!response.ok) {
-          throw new Error(`Impossible de télécharger ${short.titre}`);
-        }
-
-        const fileName = decodeURIComponent(short.fichier.split("/").pop() || "short.mp4");
-        const fileHandle = await videoDirectory.getFileHandle(fileName, { create: true });
-        const writable = await fileHandle.createWritable();
-        await writable.write(await response.blob());
-        await writable.close();
-      }
-    } catch (err: any) {
-      if (err.name !== "AbortError") {
-        setError(err.message || "Impossible d'enregistrer les shorts.");
-      }
     } finally {
-      setDownloading(false);
+      if (inspectToken.current === token) setInspecting(false);
     }
   };
 
+  const handleRemove = () => {
+    inspectToken.current += 1;
+    setFile(null);
+    setThumbnail(null);
+    setMetadata(null);
+    setInspecting(false);
+    setJobId(null);
+    handledJob.current = null;
+  };
+
+  const startWorkspace = () => {
+    document
+      .getElementById("workspace")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleGenerate = async () => {
+    if (launching) return;
+    if (!file) {
+      startWorkspace();
+      return;
+    }
+    if (mode === "face" && !activeProfileId) {
+      push(
+        "error",
+        "Profil requis",
+        "Sélectionnez ou créez un profil Target Speaker avant de générer.",
+      );
+      return;
+    }
+    if (status && !status.operational) {
+      push(
+        "error",
+        "Moteur IA incomplet",
+        "Un service requis est indisponible. Vérifiez le détail affiché en haut de page puis redémarrez le backend.",
+      );
+      return;
+    }
+
+    setLaunching(true);
+    try {
+      const created = await createGenerationJob({
+        file,
+        mode,
+        profileId: activeProfileId,
+        count,
+        subtitleStyle: "none",
+        quality,
+      });
+      setSelectedHistoryId(null);
+      handledJob.current = null;
+      setJobId(created.id);
+      push(
+        "info",
+        "Génération lancée",
+        `${file.name} · ${count} Short${count > 1 ? "s" : ""} · 9:16`,
+      );
+    } catch (cause) {
+      const message =
+        cause instanceof ApiError
+          ? cause.message
+          : cause instanceof Error
+            ? cause.message
+            : "Impossible de lancer la génération.";
+      push("error", "Lancement impossible", message);
+      if (cause instanceof ApiError && cause.status === 404) {
+        setSelectedProfileId(null);
+        refreshProfiles();
+      }
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  const handleRetry = () => {
+    if (!file) {
+      startWorkspace();
+      return;
+    }
+    handleGenerate();
+  };
+
+  const resetStudio = () => {
+    if (job && job.status === "completed") {
+      setSelectedHistoryId(job.id);
+    }
+    setJobId(null);
+    handledJob.current = null;
+    setFile(null);
+    setThumbnail(null);
+    setMetadata(null);
+    setInspecting(false);
+    startWorkspace();
+  };
+
+  const handleCloseResults = () => {
+    clearStoredJobs();
+    setHistory([]);
+    setSelectedHistoryId(null);
+    if (!processingJob) {
+      setJobId(null);
+      handledJob.current = null;
+    }
+  };
+
+  const missingServices = status
+    ? [
+        !status.services.ffmpeg ? "FFmpeg" : null,
+        !status.services.groq ? "Groq (transcription)" : null,
+        !status.services.gemini ? "Gemini (analyse)" : null,
+      ].filter((value): value is string => Boolean(value))
+    : [];
+
   return (
-    <main className="min-h-screen bg-gray-900 text-white p-10 font-sans">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-4xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
-          ShortMaker IA
-        </h1>
-        <p className="text-gray-400 mb-10">Glissez votre podcast pour générer des shorts automatiquement.</p>
+    <div className="relative flex min-h-full flex-col">
+      <Header
+        status={status}
+        loading={statusLoading}
+        offline={Boolean(statusError)}
+        onRefresh={refreshStatus}
+      />
 
-        <div 
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-xl p-12 text-center transition-all duration-300 mb-6 flex flex-col items-center justify-center min-h-[250px]
-            ${isDragging ? "border-purple-500 bg-purple-900/20" : "border-gray-600 bg-gray-800 hover:border-gray-500"}`}
-        >
-          {file ? (
-            <div className="flex flex-col items-center">
-              <span className="text-4xl mb-4">🎬</span>
-              <p className="font-bold text-lg text-purple-400 mb-1">{file.name}</p>
-              <p className="text-sm text-gray-400 mb-6">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
-              <button
-                onClick={handleProcessVideo}
-                disabled={loading}
-                className="cursor-pointer bg-purple-600 hover:bg-purple-700 disabled:bg-purple-900 disabled:cursor-not-allowed px-8 py-3 rounded-lg font-semibold transition-colors flex items-center gap-2 shadow-lg"
-              >
-                Lancer le découpage
-              </button>
-              {loading && (
-                <div className="mt-6 w-full max-w-md rounded-lg border border-gray-700 bg-gray-900/60 p-4 text-left">
-                  <p className="mb-3 text-sm font-semibold text-purple-300">
-                    Progression du traitement
-                  </p>
-                  <ol className="space-y-2">
-                    {PROCESSING_STEPS.map((step, index) => {
-                      const stepNumber = index + 1;
-                      const isActive = processingStep === stepNumber;
-                      const isComplete = processingStep > stepNumber;
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-14 pt-7 sm:px-8 lg:px-10">
+        <section className="studio-intro mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="accent" className="gap-1.5">
+                <Sparkles className="h-3 w-3" />
+                Studio IA
+              </Badge>
+              <span className="text-[11px] font-medium text-muted">
+                Target Speaker Focus
+              </span>
+            </div>
+            <h1 className="mt-3 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[42px] lg:text-[48px]">
+              Vos longues vidéos,{" "}
+              <span className="text-gradient block">
+                réduites à l&apos;essentiel.
+              </span>
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-sm">
+              Détection des moments forts et cadrage vertical centré sur votre
+              invité. Du fichier brut au Short prêt à publier, en un seul flux.
+            </p>
+          </div>
 
-                      return (
-                        <li
-                          key={step}
-                          className={`flex items-center gap-3 text-sm ${
-                            isActive
-                              ? "font-semibold text-white"
-                              : isComplete
-                                ? "text-green-400"
-                                : "text-gray-500"
-                          }`}
-                        >
-                          <span className="w-8 shrink-0 text-center">
-                            {isComplete ? "✓" : `${stepNumber}/4`}
-                          </span>
-                          <span>{step}</span>
-                        </li>
-                      );
-                    })}
-                  </ol>
+          <nav aria-label="Étapes de création" className="workflow">
+            {STEPS.map(({ label, icon: Icon, target }) => (
+              <a key={target} href={`#${target}`}
+                aria-current={target === currentStep ? "step" : undefined}>
+                <Icon className="h-4 w-4" />
+                {label}
+              </a>
+            ))}
+          </nav>
+        </section>
+
+        {statusError ? (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-4 py-3 text-[12px] text-red-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-medium">Moteur IA hors ligne</p>
+              <p className="mt-0.5 text-red-200/70">{statusError}</p>
+            </div>
+          </div>
+        ) : status && !status.operational && missingServices.length > 0 ? (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-4 py-3 text-[12px] text-amber-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-medium">Configuration incomplète</p>
+              <p className="mt-0.5 text-amber-200/70">
+                Services manquants : {missingServices.join(", ")}. Renseignez
+                les clés dans le fichier .env puis redémarrez le backend.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(340px,1fr)] xl:gap-5">
+          <div id="workspace" className="min-w-0 scroll-mt-24 space-y-4">
+            <div className="flex items-center justify-between px-1">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
+                <Film className="h-3.5 w-3.5 text-muted" />
+                Espace de travail
+              </p>
+              {file ? (
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <Zap className="h-3 w-3 text-purple-400/70" />
+                  Prêt pour l&apos;analyse
+                </span>
+              ) : null}
+            </div>
+
+            {!file ? (
+              <>
+                <UploadZone
+                  onFile={handleVideo}
+                  onError={(message) => push("error", "Import impossible", message)}
+                  disabled={locked}
+                />
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {[
+                    {
+                      title: "Import sécurisé",
+                      text: "Vos fichiers restent sur votre machine, dans le dossier du projet.",
+                      icon: UploadCloud,
+                    },
+                    {
+                      title: "Ciblage précis",
+                      text: "Reconnaissance faciale locale avec profils réutilisables.",
+                      icon: ScanFace,
+                    },
+                    {
+                      title: "Prêt à publier",
+                      text: "1080 × 1920 et téléchargement ZIP.",
+                      icon: Scissors,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.title}
+                        className="glass-soft rounded-xl px-4 py-4"
+                      >
+                        <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                          <Icon className="h-3.5 w-3.5 text-purple-300" />
+                          {item.title}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                          {item.text}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className="pointer-events-none">
-              <span className="text-5xl mb-4 block">📥</span>
-              <p className="text-xl font-medium text-gray-300">Glissez-déposez votre vidéo ici</p>
-              <p className="text-gray-500 mt-2">Fichiers MP4 uniquement</p>
-            </div>
-          )}
-        </div>
-
-        {error && <p className="text-red-400 text-sm text-center mb-6">{error}</p>}
-
-        {result && (
-          <div className="space-y-6">
-            <div className="flex flex-col gap-4 border-b border-gray-700 pb-2 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-2xl font-bold">
-                {result.total_shorts_generated} Shorts Générés
-              </h2>
-              <button
-                  type="button"
-                  onClick={handleDownloadAll}
-                  disabled={downloading}
-                  className="inline-block cursor-pointer rounded-lg bg-green-600 px-4 py-2 text-center font-semibold transition-colors hover:bg-green-700 disabled:cursor-not-allowed"
-                >
-                  {downloading ? "Enregistrement..." : "Tout télécharger"}
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {result.shorts.map((short: any, idx: number) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setSelectedShort(short)}
-                  className={`cursor-pointer text-left bg-gray-800 border p-5 rounded-xl transition-colors ${
-                    selectedShort?.fichier === short.fichier
-                      ? "border-purple-500 bg-purple-900/30"
-                      : "border-gray-700 hover:border-purple-400"
-                  }`}
-                >
-                  <h3 className="font-bold text-lg mb-2">{short.titre}</h3>
-                  <div className="flex justify-between items-center text-sm text-gray-400">
-                    <span>Viralité :</span>
-                    <span className="font-bold text-white bg-gray-900 px-2 py-1 rounded">{short.score}/10</span>
+              </>
+            ) : (
+              <>
+                {job ? (
+                  <ProcessingTracker
+                    job={job}
+                    live={live}
+                    onReset={resetStudio}
+                    onRetry={handleRetry}
+                  />
+                ) : null}
+                <VideoPreview
+                  file={file}
+                  thumbnail={thumbnail}
+                  metadata={metadata}
+                  onRemove={handleRemove}
+                  onReplace={handleVideo}
+                  disabled={locked}
+                />
+                {!job ? (
+                  <div className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-purple-400/20 bg-purple-500/10 text-purple-300">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-medium text-ink">
+                        Tout est prêt dans l&apos;espace de travail
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                        Configurez le ciblage et les réglages du studio, puis
+                        lancez la génération. La progression s&apos;affichera ici,
+                        étape par étape.
+                      </p>
+                    </div>
                   </div>
-                </button>
-              ))}
-            </div>
-            {selectedShort && (
-              <div className="bg-gray-800 border border-purple-500 rounded-xl p-5">
-                <h3 className="font-bold text-xl mb-4">{selectedShort.titre}</h3>
-                <video
-                  key={selectedShort.fichier}
-                  controls
-                  playsInline
-                  className="w-full aspect-video max-h-[600px] rounded-lg bg-black object-contain"
-                  src={`${API_URL}${selectedShort.fichier}`}
-                >
-                  Votre navigateur ne peut pas lire cette vidéo.
-                </video>
-                <a
-                  href={`${API_URL}${selectedShort.fichier}`}
-                  download
-                  className="inline-block mt-4 bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg"
-                >
-                  Télécharger le Short
-                </a>
-              </div>
+                ) : null}
+                {jobError ? (
+                  <p className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-4 py-3 text-xs text-amber-200">
+                    Suivi temps réel indisponible ({jobError}). La progression
+                    continue d&apos;être actualisée automatiquement.
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
-        )}
-      </div>
-    </main>
+
+          <aside className="min-w-0">
+            <div className="space-y-4 lg:sticky lg:top-20">
+              <FaceFocusPanel
+                mode={mode}
+                onModeChange={setMode}
+                profiles={profiles}
+                profilesLoading={profilesLoading}
+                selectedProfileId={activeProfileId}
+                onSelectProfile={setSelectedProfileId}
+                onProfilesChanged={refreshProfiles}
+                onDeleteProfile={removeProfile}
+                deletingId={deletingId}
+                disabled={locked}
+                notify={push}
+              />
+
+              <SettingsPanel
+                mode={mode}
+                count={count}
+                onCountChange={setCount}
+                quality={quality}
+                onQualityChange={setQuality}
+                profileName={activeProfile?.name ?? null}
+                disabled={!canGenerate}
+                submitting={launching}
+                disabledReason={disabledReason}
+                onGenerate={handleGenerate}
+              />
+            </div>
+          </aside>
+        </div>
+
+        <div className="mt-9">
+          <ShortsGallery
+            history={history}
+            displayJob={displayJob}
+            selectedJobId={selectedArchive?.id ?? null}
+            onSelectJob={(id) => setSelectedHistoryId(id)}
+            processingJob={processingJob}
+            onRetry={handleRetry}
+            onStart={startWorkspace}
+            onClose={handleCloseResults}
+          />
+        </div>
+      </main>
+
+      <footer className="border-t border-white/[0.055]">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-3 px-4 py-6 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+          <p className="text-[11px] text-muted">
+            ShortMaker IA · Studio de création de Shorts · v2.0.0
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  status?.operational ? "bg-green-400" : "bg-amber-400"
+                }`}
+              />
+              {status?.operational ? "Tous les services sont opérationnels" : "Services partiels"}
+            </span>
+            <span className="hidden h-3 w-px bg-white/10 sm:block" />
+            <span>Vos sources en local · Format 9:16</span>
+            <span className="hidden h-3 w-px bg-white/10 sm:block" />
+            <a
+              href={mediaUrl("/docs")}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 transition hover:text-ink"
+            >
+              API
+              <ArrowRight className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      <ToastViewport items={toasts} onDismiss={dismiss} />
+    </div>
   );
 }

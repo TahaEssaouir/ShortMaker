@@ -1,0 +1,16 @@
+**
+!app/
+!app/**
+!components/
+!components/**
+!lib/
+!lib/**
+!hooks/
+!hooks/**
+!public/
+!public/**
+!next.config.ts
+!package.json
+!package-lock.json
+!tsconfig.json
+**/.env*

@@ -1,8 +1,15 @@
 # Environnement virtuel Python (C'est lui qui contient les gros fichiers)
 venv/
+.venv/
 env/
 __pycache__/
 *.pyc
+
+# Données locales : base SQLite, profils, uploads et fichiers temporaires
+data/
+
+# Modèles ONNX téléchargés automatiquement au premier usage
+models/
 
 # Variables d'environnement (Sécurité)
 .env
@@ -15,3 +22,8 @@ temp_audio_extracted.mp3
 
 # Dossier de sortie
 output_shorts/
+
+# Copies privées et archives de transfert
+.env.*
+!.env.example
+/backups/
