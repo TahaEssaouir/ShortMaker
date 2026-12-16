@@ -131,6 +131,6 @@ if __name__ == "__main__":
     uvicorn.run(
         "main:app",
         host=os.getenv("SHORTMAKER_HOST", "0.0.0.0"),
-        port=int(os.getenv("SHORTMAKER_PORT", "8000")),
+        port=int(os.getenv("PORT") or os.getenv("SHORTMAKER_PORT") or "8000"),
         reload=os.getenv("SHORTMAKER_RELOAD", "0") == "1",
     )

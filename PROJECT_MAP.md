@@ -44,6 +44,13 @@ tests/                      Vérifications de non-régression ciblées
 6. Progression en mémoire, WebSocket + polling de secours (aucune
    persistance DB des jobs).
 
+## Hébergement Render
+
+- Blueprint : `render.yaml` (deux services web Docker gratuits, région Frankfurt).
+- `shortmaker-api` sert l’API sur `0.0.0.0:$PORT`. `shortmaker-web` compile `NEXT_PUBLIC_API_URL` avec l’URL publique de l’API.
+- CORS : `SHORTMAKER_ALLOWED_ORIGINS` reprend l’URL publique du studio.
+- Sur l’offre gratuite, les fichiers locaux disparaissent au redémarrage ou après 15 minutes sans trafic. La limite d’import y est réglée à 128 Mo.
+
 ## Conventions
 
 - API REST : `http://127.0.0.1:8000/api/*`.

@@ -1,0 +1,75 @@
+# ShortMaker sur Render (offre gratuite).
+# Deux services web Docker : le studio Next.js et l'API FastAPI.
+# Les clés IA se renseignent dans le tableau de bord, jamais dans ce fichier.
+
+services:
+  - type: web
+    name: shortmaker-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - Dockerfile
+        - requirements.txt
+        - main.py
+        - app/**
+        - render.yaml
+    envVars:
+      - key: SHORTMAKER_DATA_DIR
+        value: /app/data
+      - key: SHORTMAKER_MODEL_DIR
+        value: /app/models
+      - key: SHORTMAKER_OUTPUT_DIR
+        value: /app/output_shorts
+      - key: SHORTMAKER_ALLOWED_ORIGINS
+        fromService:
+          type: web
+          name: shortmaker-web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SHORTMAKER_MAX_UPLOAD_MB
+        value: "128"
+      - key: SHORTMAKER_JOB_WORKERS
+        value: "1"
+      - key: GROQ_TRANSCRIPTION_MODEL
+        value: whisper-large-v3
+      - key: CLOUDFLARE_WHISPER_MODEL
+        value: "@cf/openai/whisper"
+      - key: OPENROUTER_ANALYSIS_MODEL
+        value: openrouter/free
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_RESCUE_MODEL
+        value: gemini-3.5-flash
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+  - type: web
+    name: shortmaker-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./shortmaker-frontend/Dockerfile
+    dockerContext: ./shortmaker-frontend
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - shortmaker-frontend/**
+        - render.yaml
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: shortmaker-api
+          envVarKey: RENDER_EXTERNAL_URL
