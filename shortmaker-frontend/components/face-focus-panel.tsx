@@ -213,7 +213,7 @@ function ProfileCreator({
             maxLength={48}
             placeholder="Ex. Fawzia — Invitée principale"
             disabled={submitting}
-            className="h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3.5 text-sm text-ink placeholder:text-muted transition focus:border-purple-400/50 focus:bg-black/35 focus:outline-none focus:ring-2 focus:ring-purple-500/20 disabled:opacity-60"
+            className="h-11 w-full rounded-xl border border-line bg-sunken px-3.5 text-sm text-ink placeholder:text-muted transition focus:border-accent/50 focus:bg-sunken focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:opacity-60"
           />
         </div>
 
@@ -235,13 +235,13 @@ function ProfileCreator({
           className={cn(
             "rounded-2xl border border-dashed p-4 transition",
             dragging
-              ? "border-purple-400/60 bg-purple-500/[0.06]"
-              : "border-white/[0.1] bg-white/[0.015]",
+              ? "border-accent/60 bg-accent/10"
+              : "border-line bg-raised",
           )}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-[12px] font-medium text-ink">
-              <ImagePlus className="h-4 w-4 text-purple-300" />
+              <ImagePlus className="h-4 w-4 text-accent-text" />
               Photos de référence
             </p>
             <span className="text-[11px] text-muted">
@@ -260,10 +260,10 @@ function ProfileCreator({
                     type="button"
                     disabled={submitting}
                     onClick={() => inputRef.current?.click()}
-                    className="group relative aspect-square rounded-full border border-dashed border-white/15 bg-white/[0.02] transition hover:border-purple-400/50 hover:bg-purple-500/[0.06] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="group relative aspect-square rounded-full border border-dashed border-line bg-raised transition hover:border-accent/50 hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={`Ajouter la photo ${index + 1}`}
                   >
-                    <Plus className="mx-auto h-5 w-5 text-muted transition group-hover:text-purple-300" />
+                    <Plus className="mx-auto h-5 w-5 text-muted transition group-hover:text-accent-text" />
                     <span className="mt-1 block text-[9.5px] text-muted">
                       {index < MIN_PHOTOS ? "Requis" : "Option"}
                     </span>
@@ -281,7 +281,7 @@ function ProfileCreator({
                         ? "border-green-400/80 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]"
                         : failed
                           ? "border-red-400/80 shadow-[0_0_0_3px_rgba(239,68,68,0.12)]"
-                          : "border-purple-400/40",
+                          : "border-accent/40",
                     )}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -295,7 +295,7 @@ function ProfileCreator({
                     <button
                       type="button"
                       onClick={() => removePhoto(index)}
-                      className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-white/15 bg-canvas text-ink shadow-lg transition hover:border-red-400/40 hover:text-red-300"
+                      className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-line bg-canvas text-ink shadow-lg transition hover:border-red-400/40 hover:text-bad"
                       aria-label={`Retirer la photo ${index + 1}`}
                     >
                       <X className="h-3 w-3" />
@@ -311,7 +311,7 @@ function ProfileCreator({
                     </span>
                   ) : null}
                   {index < MIN_PHOTOS ? (
-                    <span className="absolute -left-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-purple-400/30 bg-purple-500 text-[8px] font-bold text-white">
+                    <span className="absolute -left-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-accent/30 bg-accent text-[8px] font-bold text-accent-ink">
                       {index + 1}
                     </span>
                   ) : null}
@@ -342,7 +342,7 @@ function ProfileCreator({
         </div>
 
         {serverResults.some((result) => !result.ok) ? (
-          <ul className="space-y-1 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-4 py-3 text-xs text-red-200">
+          <ul className="space-y-1 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-4 py-3 text-xs text-bad">
             {serverResults
               .filter((result) => !result.ok)
               .map((result) => (
@@ -360,7 +360,7 @@ function ProfileCreator({
         {formError ? (
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-4 py-3 text-[12px] leading-relaxed text-red-200"
+            className="flex items-start gap-2 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-4 py-3 text-[12px] leading-relaxed text-bad"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             {formError}
@@ -390,8 +390,8 @@ function ProfileCard({
       className={cn(
         "group relative rounded-xl border p-3 transition-all duration-200",
         selected
-          ? "border-purple-400/40 bg-purple-500/[0.08] shadow-[0_0_0_1px_rgba(168,85,247,0.15),0_16px_40px_-24px_rgba(168,85,247,0.6)]"
-          : "border-white/[0.07] bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.045]",
+          ? "border-accent/40 bg-accent/15 "
+          : "border-line bg-raised hover:border-accent/40 hover:bg-raised-strong",
         disabled && "opacity-60",
       )}
     >
@@ -406,7 +406,7 @@ function ProfileCard({
           <span
             className={cn(
               "block h-11 w-11 overflow-hidden rounded-full border-2",
-              selected ? "border-purple-400/70" : "border-white/10",
+              selected ? "border-accent/70" : "border-line",
             )}
           >
             {thumbnail ? (
@@ -418,7 +418,7 @@ function ProfileCard({
                 loading="lazy"
               />
             ) : (
-              <span className="grid h-full w-full place-items-center bg-white/[0.04] text-muted">
+              <span className="grid h-full w-full place-items-center bg-raised text-muted">
                 <UserRound className="h-5 w-5" />
               </span>
             )}
@@ -444,7 +444,7 @@ function ProfileCard({
         type="button"
         onClick={onDelete}
         disabled={disabled}
-        className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-md bg-black/30 text-muted opacity-100 transition hover:bg-red-500/10 hover:text-red-300 focus-visible:opacity-100 disabled:cursor-not-allowed sm:bg-transparent sm:text-muted sm:opacity-0 sm:group-hover:opacity-100"
+        className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-md bg-sunken text-muted opacity-100 transition hover:bg-red-500/10 hover:text-bad focus-visible:opacity-100 disabled:cursor-not-allowed sm:bg-transparent sm:text-muted sm:opacity-0 sm:group-hover:opacity-100"
         aria-label={`Supprimer le profil ${profile.name}`}
       >
         <Trash2 className="h-3.5 w-3.5" />
@@ -508,7 +508,7 @@ export function FaceFocusPanel({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline" />
       <div className="flex items-start justify-between gap-3 px-5 pt-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl border border-purple-400/20 bg-purple-500/10 text-purple-300">
+          <span className="grid h-9 w-9 place-items-center rounded-xl border border-accent/30 bg-accent/15 text-accent-text">
             <ScanFace className="h-[18px] w-[18px]" />
           </span>
           <div>
@@ -547,9 +547,9 @@ export function FaceFocusPanel({
 
         {mode === "auto" ? (
           <div className="mt-4 space-y-3">
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
+            <div className="rounded-xl border border-line bg-raised p-3.5">
               <p className="flex items-center gap-2 text-[12.5px] font-medium text-ink">
-                <Sparkles className="h-4 w-4 text-purple-300" />
+                <Sparkles className="h-4 w-4 text-accent-text" />
                 Détection intelligente
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">
@@ -567,7 +567,7 @@ export function FaceFocusPanel({
                   key={item}
                   className="flex items-center gap-2 text-xs text-muted"
                 >
-                  <span className="grid h-4 w-4 place-items-center rounded-full border border-green-400/20 bg-green-500/10 text-green-300">
+                  <span className="grid h-4 w-4 place-items-center rounded-full border border-green-400/20 bg-green-500/10 text-ok">
                     <Check className="h-2.5 w-2.5" />
                   </span>
                   {item}
@@ -582,19 +582,19 @@ export function FaceFocusPanel({
                 {[0, 1].map((index) => (
                   <div
                     key={index}
-                    className="flex animate-pulse items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
+                    className="flex animate-pulse items-center gap-3 rounded-xl border border-line bg-raised p-3"
                   >
-                    <span className="h-11 w-11 rounded-full bg-white/[0.06]" />
+                    <span className="h-11 w-11 rounded-full bg-raised-strong" />
                     <span className="flex-1 space-y-2">
-                      <span className="block h-2.5 w-24 rounded bg-white/[0.06]" />
-                      <span className="block h-2 w-16 rounded bg-white/[0.04]" />
+                      <span className="block h-2.5 w-24 rounded bg-raised-strong" />
+                      <span className="block h-2 w-16 rounded bg-raised" />
                     </span>
                   </div>
                 ))}
               </div>
             ) : profiles.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-4 py-6 text-center">
-                <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-purple-400/20 bg-purple-500/[0.08] text-purple-300">
+              <div className="rounded-xl border border-dashed border-line bg-raised px-4 py-6 text-center">
+                <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/30 bg-accent/15 text-accent-text">
                   <UserRound className="h-5 w-5" />
                 </span>
                 <p className="mt-3 text-[12.5px] font-medium text-ink">
@@ -632,7 +632,7 @@ export function FaceFocusPanel({
                     type="button"
                     onClick={() => setCreatorOpen(true)}
                     disabled={disabled}
-                    className="flex min-h-[68px] items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.12] bg-white/[0.01] px-3 text-xs font-medium text-muted transition hover:border-purple-400/40 hover:bg-purple-500/[0.05] hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-h-[68px] items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-raised px-3 text-xs font-medium text-muted transition hover:border-accent/40 hover:bg-accent/10 hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" />
                     Nouveau profil
@@ -640,18 +640,18 @@ export function FaceFocusPanel({
                 </div>
 
                 {selected ? (
-                  <div className="rounded-xl border border-purple-400/20 bg-purple-500/[0.055] px-3.5 py-3">
-                    <p className="flex items-center gap-2 text-xs font-medium text-purple-200">
+                  <div className="rounded-xl border border-accent/30 bg-accent/10 px-3.5 py-3">
+                    <p className="flex items-center gap-2 text-xs font-medium text-accent-text">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       Profil actif : {selected.name}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-purple-200/60">
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
                       Seuls les passages où ce visage est présent et où la
                       personne parle seront conservés.
                     </p>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-3.5 py-3 text-[11px] text-amber-200">
+                  <div className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-3.5 py-3 text-[11px] text-warn">
                     Sélectionnez un profil ci-dessus pour activer le focus
                     visage.
                   </div>
@@ -660,7 +660,7 @@ export function FaceFocusPanel({
             )}
 
             <p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted">
-              <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-purple-400/60" />
+              <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-accent-text" />
               Le studio croise la reconnaissance faciale, la diarisation audio
               et l&apos;analyse sémantique. Seuil de similarité SFace : 0,363.
             </p>
@@ -708,8 +708,8 @@ export function FaceFocusPanel({
         }
       >
         {profileToDelete ? (
-          <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-            <span className="h-11 w-11 overflow-hidden rounded-full border border-white/10">
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-raised p-3">
+            <span className="h-11 w-11 overflow-hidden rounded-full border border-line">
               {profileToDelete.thumbnail ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

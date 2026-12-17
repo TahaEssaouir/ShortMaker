@@ -70,7 +70,7 @@ export function SettingsPanel({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline" />
       <div className="flex items-center justify-between gap-3 px-5 pt-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl border border-violet-400/20 bg-violet-500/10 text-violet-300">
+          <span className="grid h-9 w-9 place-items-center rounded-xl border border-accent/30 bg-accent/15 text-accent-text">
             <Wand className="h-[18px] w-[18px]" />
           </span>
           <div>
@@ -160,18 +160,18 @@ export function SettingsPanel({
                   onClick={() => onQualityChange(value)}
                   disabled={disabled}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50",
+                    "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-75",
                     active
-                      ? "border-purple-400/35 bg-purple-500/[0.07]"
-                      : "border-white/[0.06] bg-white/[0.015] hover:border-white/12 hover:bg-white/[0.035]",
+                      ? "border-accent/40 bg-accent/15"
+                      : "border-line bg-raised hover:border-line hover:bg-raised-strong",
                   )}
                 >
                   <span
                     className={cn(
                       "grid h-4 w-4 shrink-0 place-items-center rounded-full border",
                       active
-                        ? "border-purple-400 bg-purple-500 text-white"
-                        : "border-white/20 bg-transparent",
+                        ? "border-accent bg-accent text-accent-ink"
+                        : "border-line bg-transparent",
                     )}
                   >
                     {active ? <Check className="h-2.5 w-2.5" /> : null}
@@ -182,7 +182,7 @@ export function SettingsPanel({
                         {meta.label}
                       </span>
                       {value === "standard" ? (
-                        <span className="rounded-full border border-green-400/20 bg-green-500/10 px-1.5 py-0.5 text-[9px] font-medium text-green-300">
+                        <span className="rounded-full border border-green-400/20 bg-green-500/10 px-1.5 py-0.5 text-[9px] font-medium text-ok">
                           Recommandé
                         </span>
                       ) : null}
@@ -200,9 +200,9 @@ export function SettingsPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
+        <div className="rounded-xl border border-line bg-raised px-3.5 py-3">
           <p className="flex items-center gap-2 text-[11px] font-medium text-muted">
-            <Layers className="h-3.5 w-3.5 text-purple-300" />
+            <Layers className="h-3.5 w-3.5 text-accent-text" />
             {mode === "face"
               ? profileName
                 ? `Ciblage : ${profileName}`
@@ -227,7 +227,7 @@ export function SettingsPanel({
             iconRight={!submitting ? <ArrowRight /> : undefined}
           >
             {submitting
-              ? "Préparation de la génération…"
+              ? "Envoi de la vidéo…"
               : "Générer mes Shorts"}
           </Button>
           <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-xs text-muted">

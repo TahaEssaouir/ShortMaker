@@ -27,7 +27,7 @@ for directory in (DATA_DIR, UPLOAD_DIR, PROFILE_DIR, TMP_DIR, MODEL_DIR, OUTPUT_
     directory.mkdir(parents=True, exist_ok=True)
 
 # --- Processing limits -------------------------------------------------------
-MAX_UPLOAD_BYTES = int(os.getenv("SHORTMAKER_MAX_UPLOAD_MB", "3072")) * 1024 * 1024
+MAX_UPLOAD_BYTES = int(os.getenv("SHORTMAKER_MAX_UPLOAD_MB", "10240")) * 1024 * 1024
 MAX_PROFILE_PHOTOS = 5
 MIN_PROFILE_PHOTOS = 3
 MAX_PHOTO_BYTES = int(os.getenv("SHORTMAKER_MAX_PHOTO_MB", "12")) * 1024 * 1024

@@ -133,6 +133,7 @@ export interface StudioConfig {
   qualities: { id: Quality; label: string; width: number; height: number }[];
   subtitle_styles: { id: SubtitleStyle; label: string }[];
   format: string;
+  max_upload_bytes?: number;
 }
 
 export interface VideoMetadata {

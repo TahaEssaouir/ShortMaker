@@ -25,15 +25,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "btn-primary text-canvas border border-white/10 hover:brightness-110 active:brightness-95",
+    "btn-primary text-accent-ink border border-line hover:brightness-110 active:brightness-95",
   secondary:
-    "bg-white/[0.045] text-ink border border-white/10 hover:bg-white/[0.08] hover:border-white/20",
+    "bg-raised text-ink border border-line hover:bg-raised-strong hover:border-line",
   ghost:
-    "bg-transparent text-muted border border-transparent hover:bg-white/[0.05] hover:text-ink",
+    "bg-transparent text-muted border border-transparent hover:bg-raised hover:text-ink",
   danger:
-    "bg-red-500/10 text-red-300 border border-red-500/20 hover:bg-red-500/15 hover:text-red-200",
+    "bg-red-500/10 text-bad border border-red-500/20 hover:bg-red-500/15 hover:text-bad",
   subtle:
-    "bg-transparent text-muted border border-line/70 hover:border-white/20 hover:text-ink",
+    "bg-transparent text-muted border border-line/70 hover:border-line hover:text-ink",
 };
 
 const SIZES: Record<ButtonSize, string> = {
@@ -60,7 +60,7 @@ export function Button({
       aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex select-none items-center justify-center font-medium tracking-[-0.01em] transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none",
+        "inline-flex select-none items-center justify-center font-medium tracking-[-0.01em] transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-70 disabled:shadow-none",
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -85,11 +85,11 @@ export function Button({
 type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: "bg-white/[0.06] text-muted border-white/10",
-  accent: "bg-purple-500/10 text-purple-300 border-purple-400/20",
-  success: "bg-green-500/10 text-green-300 border-green-400/20",
-  warning: "bg-amber-500/10 text-amber-300 border-amber-400/20",
-  danger: "bg-red-500/10 text-red-300 border-red-400/20",
+  neutral: "bg-raised-strong text-muted border-line",
+  accent: "bg-accent/15 text-accent-text border-accent/30",
+  success: "bg-green-500/10 text-ok border-green-400/20",
+  warning: "bg-amber-500/10 text-warn border-amber-400/20",
+  danger: "bg-red-500/10 text-bad border-red-400/20",
 };
 
 export function Badge({
@@ -131,7 +131,7 @@ export function ProgressBar({
   return (
     <div
       className={cn(
-        "relative h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]",
+        "relative h-1.5 w-full overflow-hidden rounded-full bg-raised-strong",
         className,
       )}
       role="progressbar"
@@ -180,7 +180,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "grid gap-1 rounded-xl border border-white/[0.07] bg-black/25 p-1",
+        "grid gap-1 rounded-xl border border-line bg-sunken p-1",
         className,
       )}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
@@ -228,10 +228,10 @@ export function Segmented<T extends string>({
             }}
             onClick={() => onChange(option.value)}
             className={cn(
-              "group flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 py-2 text-[12.5px] font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50",
+              "group flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 py-2 text-[12.5px] font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-75",
               active
-                ? "bg-purple-400/20 text-purple-100 ring-1 ring-inset ring-purple-400/50"
-                : "text-muted hover:bg-white/[0.04] hover:text-ink",
+                ? "bg-accent/25 text-ink ring-1 ring-inset ring-accent/50"
+                : "text-muted hover:bg-raised hover:text-ink",
             )}
           >
             {option.icon ? (
@@ -358,7 +358,7 @@ export function Modal({
           widths[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] px-6 py-5">
+        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
           <div>
             <h2
               id={titleId}
@@ -378,7 +378,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-transparent p-2 text-muted transition hover:border-white/10 hover:bg-white/[0.05] hover:text-ink"
+            className="rounded-lg border border-transparent p-2 text-muted transition hover:border-line hover:bg-raised hover:text-ink"
             aria-label="Fermer"
           >
             <X className="h-4 w-4" />
@@ -388,7 +388,7 @@ export function Modal({
           {children}
         </div>
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-white/[0.06] px-6 py-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-6 py-4">
             {footer}
           </div>
         ) : null}

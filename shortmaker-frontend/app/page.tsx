@@ -1,640 +1,136 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 
-import { FaceFocusPanel } from "@/components/face-focus-panel";
 import { Header } from "@/components/header";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Film,
-  ScanFace,
-  Scissors,
-  Sparkles,
-  UploadCloud,
-  Zap,
-} from "@/components/icons";
-import { ProcessingTracker } from "@/components/processing-tracker";
-import { SettingsPanel } from "@/components/settings-panel";
-import { ShortsGallery } from "@/components/shorts-gallery";
-import { ToastViewport, useToasts } from "@/components/toast";
-import { UploadZone, validateVideoFile } from "@/components/upload-zone";
-import { VideoPreview } from "@/components/video-preview";
-import { Badge } from "@/components/ui";
-import { useJobProgress } from "@/hooks/use-job-progress";
-import { useProfiles } from "@/hooks/use-profiles";
+import { HeroMotion } from "@/components/hero-motion";
+import { ArrowRight } from "@/components/icons";
 import { useSystemStatus } from "@/hooks/use-system-status";
-import {
-  ApiError,
-  createJob as createGenerationJob,
-  mediaUrl,
-} from "@/lib/api";
-import type {
-  Job,
-  Quality,
-  TargetMode,
-  VideoMetadata,
-} from "@/lib/types";
-import { inspectVideo } from "@/lib/video";
 
 const STEPS = [
-  { label: "Importer", icon: UploadCloud, target: "workspace" },
-  { label: "Cibler", icon: ScanFace, target: "ciblage" },
-  { label: "Générer", icon: Scissors, target: "generation" },
+  {
+    title: "Importez la vidéo",
+    text: "Déposez un fichier MP4, MOV, MKV ou WebM, jusqu’à 10 Go. ShortMaker lit la durée, l’image et le son avant de lancer le travail.",
+  },
+  {
+    title: "Choisissez qui suivre",
+    text: "Laissez le cadrage automatique trouver le visage dominant, ou créez un profil Focus visage avec quelques photos de la personne à garder au centre.",
+  },
+  {
+    title: "Réglez le rendu",
+    text: "Indiquez le nombre de Shorts, de 3 à 20, puis la qualité : brouillon, standard ou haute qualité, au format vertical 9:16.",
+  },
+  {
+    title: "Générez",
+    text: "Lancez la génération. La transcription, le choix des moments forts et le recadrage avancent étape par étape dans le studio.",
+  },
+  {
+    title: "Récupérez les Shorts",
+    text: "Ouvrez chaque clip, vérifiez le cadrage, puis téléchargez les fichiers ou l’archive ZIP.",
+  },
 ];
 
-const GALLERY_STORAGE_KEY = "shortmaker.gallery.v1";
-
-function loadStoredJobs(): Job[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.sessionStorage.getItem(GALLERY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return (parsed as Job[]).filter(
-      (item) => item && item.status === "completed" && item.result,
-    );
-  } catch {
-    return [];
-  }
-}
-
-function saveStoredJobs(jobs: Job[]) {
-  if (typeof window === "undefined") return;
-  window.sessionStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(jobs));
-}
-
-function clearStoredJobs() {
-  if (typeof window === "undefined") return;
-  window.sessionStorage.removeItem(GALLERY_STORAGE_KEY);
-}
-
-export default function Home() {
+export default function HomePage() {
   const {
     status,
     error: statusError,
     loading: statusLoading,
     refresh: refreshStatus,
   } = useSystemStatus();
-  const {
-    profiles,
-    loading: profilesLoading,
-    refresh: refreshProfiles,
-    remove: removeProfile,
-    deletingId,
-  } = useProfiles();
-  const { items: toasts, push, dismiss } = useToasts();
-
-  const [file, setFile] = useState<File | null>(null);
-  const [thumbnail, setThumbnail] = useState<string | null>(null);
-  const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
-  const [inspecting, setInspecting] = useState(false);
-  const inspectToken = useRef(0);
-
-  const [mode, setMode] = useState<TargetMode>("auto");
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
-    null,
-  );
-  const [count, setCount] = useState(5);
-  const [quality, setQuality] = useState<Quality>("standard");
-
-  const [jobId, setJobId] = useState<string | null>(null);
-  const { job, error: jobError, live } = useJobProgress(jobId);
-  const [launching, setLaunching] = useState(false);
-  const [history, setHistory] = useState<Job[]>([]);
-  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(
-    null,
-  );
-  const handledJob = useRef<string | null>(null);
-
-  const refreshHistory = useCallback(async () => {
-    const completed = loadStoredJobs();
-    setHistory(completed);
-    setSelectedHistoryId((current) => {
-      if (current && completed.some((item) => item.id === current)) return current;
-      return completed[0]?.id ?? null;
-    });
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refreshHistory();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [refreshHistory]);
-
-  useEffect(() => {
-    if (!job) return;
-    if (job.status !== "completed" && job.status !== "failed") return;
-    const key = `${job.id}:${job.status}`;
-    const terminalJob = job;
-
-    const timer = window.setTimeout(() => {
-      if (handledJob.current === key) return;
-      handledJob.current = key;
-      if (terminalJob.status === "completed") {
-        const total =
-          terminalJob.result?.total_shorts_generated ??
-          terminalJob.options.count;
-        setHistory((current) => {
-          const next = [
-            terminalJob,
-            ...current.filter((item) => item.id !== terminalJob.id),
-          ].slice(0, 20);
-          saveStoredJobs(next);
-          return next;
-        });
-        setSelectedHistoryId(terminalJob.id);
-        push(
-          "success",
-          "Vos Shorts sont prêts",
-          `${total} Short${total > 1 ? "s" : ""} généré${
-            total > 1 ? "s" : ""
-          } et prêt${total > 1 ? "s" : ""} à publier.`,
-        );
-      } else {
-        push(
-          "error",
-          "Génération interrompue",
-          terminalJob.error ?? "Consultez le détail de l'étape en échec.",
-        );
-      }
-    }, 0);
-
-    return () => window.clearTimeout(timer);
-  }, [job, push, refreshHistory]);
-
-  const activeProfile = useMemo(
-    () => profiles.find((profile) => profile.id === selectedProfileId) ?? null,
-    [profiles, selectedProfileId],
-  );
-  const activeProfileId = activeProfile?.id ?? null;
-
-  const processingJob = useMemo(
-    () =>
-      job && (job.status === "queued" || job.status === "processing")
-        ? job
-        : null,
-    [job],
-  );
-
-  const selectedArchive = useMemo(
-    () =>
-      history.find((item) => item.id === selectedHistoryId) ??
-      history[0] ??
-      null,
-    [history, selectedHistoryId],
-  );
-
-  const displayJob = useMemo(() => {
-    if (processingJob) return null;
-    if (selectedArchive) return selectedArchive;
-    if (job) return job;
-    return null;
-  }, [job, processingJob, selectedArchive]);
-
-  const locked = launching || Boolean(processingJob);
-
-  const disabledReason = useMemo(() => {
-    if (launching) return "Import et préparation de la vidéo…";
-    if (processingJob) return "Une génération est déjà en cours.";
-    if (!file) return "Ajoutez une vidéo pour démarrer.";
-    if (inspecting) return "Lecture des métadonnées de la vidéo…";
-    if (mode === "face" && !activeProfileId) {
-      return "Sélectionnez un profil Target Speaker.";
-    }
-    if (statusError) {
-      return "Backend injoignable — démarrez le serveur FastAPI.";
-    }
-    if (status && !status.operational) {
-      return "Moteur IA incomplet — vérifiez les services.";
-    }
-    return null;
-  }, [
-    file,
-    inspecting,
-    activeProfileId,
-    launching,
-    mode,
-    processingJob,
-    status,
-    statusError,
-  ]);
-
-  const canGenerate = disabledReason === null;
-  const currentStep = !file || inspecting ? "workspace" : mode === "face" && !activeProfileId ? "ciblage" : "generation";
-
-  const handleVideo = async (next: File) => {
-    const error = validateVideoFile(next);
-    if (error) {
-      push("error", "Fichier non valide", error);
-      return;
-    }
-
-    if (job && job.status === "completed") {
-      setSelectedHistoryId(job.id);
-    }
-    setJobId(null);
-    handledJob.current = null;
-    setFile(next);
-    setThumbnail(null);
-    setMetadata(null);
-    setInspecting(true);
-    const token = ++inspectToken.current;
-
-    try {
-      const inspection = await inspectVideo(next);
-      if (inspectToken.current !== token) return;
-      setThumbnail(inspection.thumbnail);
-      setMetadata({
-        duration: inspection.duration,
-        width: inspection.width,
-        height: inspection.height,
-      });
-      if (inspection.duration < 5) {
-        push(
-          "info",
-          "Vidéo très courte",
-          "La durée minimale recommandée est de 5 secondes. L'analyse peut être limitée.",
-        );
-      }
-    } catch {
-      if (inspectToken.current !== token) return;
-      push(
-        "info",
-        "Aperçu indisponible",
-        "Le navigateur ne décode pas cette vidéo, mais le studio peut tout de même l'analyser.",
-      );
-    } finally {
-      if (inspectToken.current === token) setInspecting(false);
-    }
-  };
-
-  const handleRemove = () => {
-    inspectToken.current += 1;
-    setFile(null);
-    setThumbnail(null);
-    setMetadata(null);
-    setInspecting(false);
-    setJobId(null);
-    handledJob.current = null;
-  };
-
-  const startWorkspace = () => {
-    document
-      .getElementById("workspace")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const handleGenerate = async () => {
-    if (launching) return;
-    if (!file) {
-      startWorkspace();
-      return;
-    }
-    if (mode === "face" && !activeProfileId) {
-      push(
-        "error",
-        "Profil requis",
-        "Sélectionnez ou créez un profil Target Speaker avant de générer.",
-      );
-      return;
-    }
-    if (status && !status.operational) {
-      push(
-        "error",
-        "Moteur IA incomplet",
-        "Un service requis est indisponible. Vérifiez le détail affiché en haut de page puis redémarrez le backend.",
-      );
-      return;
-    }
-
-    setLaunching(true);
-    try {
-      const created = await createGenerationJob({
-        file,
-        mode,
-        profileId: activeProfileId,
-        count,
-        subtitleStyle: "none",
-        quality,
-      });
-      setSelectedHistoryId(null);
-      handledJob.current = null;
-      setJobId(created.id);
-      push(
-        "info",
-        "Génération lancée",
-        `${file.name} · ${count} Short${count > 1 ? "s" : ""} · 9:16`,
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-            ? cause.message
-            : "Impossible de lancer la génération.";
-      push("error", "Lancement impossible", message);
-      if (cause instanceof ApiError && cause.status === 404) {
-        setSelectedProfileId(null);
-        refreshProfiles();
-      }
-    } finally {
-      setLaunching(false);
-    }
-  };
-
-  const handleRetry = () => {
-    if (!file) {
-      startWorkspace();
-      return;
-    }
-    handleGenerate();
-  };
-
-  const resetStudio = () => {
-    if (job && job.status === "completed") {
-      setSelectedHistoryId(job.id);
-    }
-    setJobId(null);
-    handledJob.current = null;
-    setFile(null);
-    setThumbnail(null);
-    setMetadata(null);
-    setInspecting(false);
-    startWorkspace();
-  };
-
-  const handleCloseResults = () => {
-    clearStoredJobs();
-    setHistory([]);
-    setSelectedHistoryId(null);
-    if (!processingJob) {
-      setJobId(null);
-      handledJob.current = null;
-    }
-  };
-
-  const missingServices = status
-    ? [
-        !status.services.ffmpeg ? "FFmpeg" : null,
-        !status.services.groq ? "Groq (transcription)" : null,
-        !status.services.gemini ? "Gemini (analyse)" : null,
-      ].filter((value): value is string => Boolean(value))
-    : [];
 
   return (
-    <div className="relative flex min-h-full flex-col">
-      <Header
-        status={status}
-        loading={statusLoading}
-        offline={Boolean(statusError)}
-        onRefresh={refreshStatus}
-      />
+    <HeroMotion>
+      <div className="relative flex min-h-full flex-col">
+        <Header
+          status={status}
+          loading={statusLoading}
+          offline={Boolean(statusError)}
+          onRefresh={refreshStatus}
+          page="home"
+        />
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-14 pt-7 sm:px-8 lg:px-10">
-        <section className="studio-intro mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="accent" className="gap-1.5">
-                <Sparkles className="h-3 w-3" />
-                Studio IA
-              </Badge>
-              <span className="text-[11px] font-medium text-muted">
-                Target Speaker Focus
+        <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col px-4 pb-16 pt-10 sm:px-8 sm:pt-16">
+          <section className="reveal-hero max-w-3xl">
+            <p className="hero-kicker text-sm font-medium text-accent-text">
+              De la vidéo longue au Short vertical
+            </p>
+            <h1 className="mt-4 font-display text-[42px] font-medium leading-[0.98] tracking-[-0.035em] text-ink sm:text-[64px] lg:text-[76px]">
+              <span className="hero-line block overflow-hidden">
+                <span className="hero-line-inner block">Vos longues vidéos,</span>
               </span>
-            </div>
-            <h1 className="mt-3 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[42px] lg:text-[48px]">
-              Vos longues vidéos,{" "}
-              <span className="text-gradient block">
-                réduites à l&apos;essentiel.
+              <span className="hero-line mt-2 block overflow-hidden text-accent-text">
+                <span className="hero-line-inner block">réduites à l&apos;essentiel.</span>
               </span>
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-sm">
-              Détection des moments forts et cadrage vertical centré sur votre
-              invité. Du fichier brut au Short prêt à publier, en un seul flux.
+            <p className="hero-copy mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+              ShortMaker repère les moments forts, cadre l&apos;intervenant au
+              centre et produit des Shorts 9:16 prêts à publier. Le studio suit
+              cinq étapes, du fichier brut au téléchargement.
             </p>
-          </div>
-
-          <nav aria-label="Étapes de création" className="workflow">
-            {STEPS.map(({ label, icon: Icon, target }) => (
-              <a key={target} href={`#${target}`}
-                aria-current={target === currentStep ? "step" : undefined}>
-                <Icon className="h-4 w-4" />
-                {label}
+            <div className="hero-actions mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                href="/studio"
+                className="btn-primary inline-flex h-12 items-center gap-2.5 rounded-xl px-5 text-sm font-semibold text-accent-ink"
+              >
+                Générer mes Shorts
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="#etapes"
+                className="inline-flex h-12 items-center rounded-xl border border-line bg-raised px-5 text-sm font-medium text-ink transition hover:bg-raised-strong"
+              >
+                Voir les étapes
               </a>
-            ))}
-          </nav>
-        </section>
-
-        {statusError ? (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-4 py-3 text-[12px] text-red-200"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-medium">Moteur IA hors ligne</p>
-              <p className="mt-0.5 text-red-200/70">{statusError}</p>
             </div>
-          </div>
-        ) : status && !status.operational && missingServices.length > 0 ? (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-4 py-3 text-[12px] text-amber-200"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-medium">Configuration incomplète</p>
-              <p className="mt-0.5 text-amber-200/70">
-                Services manquants : {missingServices.join(", ")}. Renseignez
-                les clés dans le fichier .env puis redémarrez le backend.
-              </p>
-            </div>
-          </div>
-        ) : null}
+          </section>
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(340px,1fr)] xl:gap-5">
-          <div id="workspace" className="min-w-0 scroll-mt-24 space-y-4">
-            <div className="flex items-center justify-between px-1">
-              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
-                <Film className="h-3.5 w-3.5 text-muted" />
-                Espace de travail
-              </p>
-              {file ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-                  <Zap className="h-3 w-3 text-purple-400/70" />
-                  Prêt pour l&apos;analyse
-                </span>
-              ) : null}
-            </div>
+          <section id="etapes" className="mt-16 scroll-mt-24 sm:mt-24">
+            <h2 className="reveal-steps-title font-display text-[28px] font-medium tracking-[-0.03em] text-ink sm:text-[36px]">
+              Comment générer les Shorts
+            </h2>
+            <p className="reveal-steps-copy mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
+              Le parcours reste le même à chaque vidéo. Vous importez, vous
+              ciblez la personne, vous réglez le rendu, puis vous récupérez les
+              clips.
+            </p>
 
-            {!file ? (
-              <>
-                <UploadZone
-                  onFile={handleVideo}
-                  onError={(message) => push("error", "Import impossible", message)}
-                  disabled={locked}
-                />
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {[
-                    {
-                      title: "Import sécurisé",
-                      text: "Vos fichiers restent sur votre machine, dans le dossier du projet.",
-                      icon: UploadCloud,
-                    },
-                    {
-                      title: "Ciblage précis",
-                      text: "Reconnaissance faciale locale avec profils réutilisables.",
-                      icon: ScanFace,
-                    },
-                    {
-                      title: "Prêt à publier",
-                      text: "1080 × 1920 et téléchargement ZIP.",
-                      icon: Scissors,
-                    },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <div
-                        key={item.title}
-                        className="glass-soft rounded-xl px-4 py-4"
-                      >
-                        <p className="flex items-center gap-2 text-sm font-medium text-ink">
-                          <Icon className="h-3.5 w-3.5 text-purple-300" />
-                          {item.title}
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-muted">
-                          {item.text}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <>
-                {job ? (
-                  <ProcessingTracker
-                    job={job}
-                    live={live}
-                    onReset={resetStudio}
-                    onRetry={handleRetry}
-                  />
-                ) : null}
-                <VideoPreview
-                  file={file}
-                  thumbnail={thumbnail}
-                  metadata={metadata}
-                  onRemove={handleRemove}
-                  onReplace={handleVideo}
-                  disabled={locked}
-                />
-                {!job ? (
-                  <div className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-purple-400/20 bg-purple-500/10 text-purple-300">
-                      <Sparkles className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[12px] font-medium text-ink">
-                        Tout est prêt dans l&apos;espace de travail
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                        Configurez le ciblage et les réglages du studio, puis
-                        lancez la génération. La progression s&apos;affichera ici,
-                        étape par étape.
-                      </p>
-                    </div>
+            <ol className="mt-8 divide-y divide-line border-y border-line">
+              {STEPS.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="reveal-step grid gap-3 py-6 sm:grid-cols-[72px_minmax(0,1fr)] sm:items-start sm:gap-6"
+                >
+                  <span className="font-display text-2xl text-accent-text">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-semibold tracking-[-0.02em] text-ink">
+                      {step.title}
+                    </h3>
+                    <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
+                      {step.text}
+                    </p>
                   </div>
-                ) : null}
-                {jobError ? (
-                  <p className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-4 py-3 text-xs text-amber-200">
-                    Suivi temps réel indisponible ({jobError}). La progression
-                    continue d&apos;être actualisée automatiquement.
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
+                </li>
+              ))}
+            </ol>
 
-          <aside className="min-w-0">
-            <div className="space-y-4 lg:sticky lg:top-20">
-              <FaceFocusPanel
-                mode={mode}
-                onModeChange={setMode}
-                profiles={profiles}
-                profilesLoading={profilesLoading}
-                selectedProfileId={activeProfileId}
-                onSelectProfile={setSelectedProfileId}
-                onProfilesChanged={refreshProfiles}
-                onDeleteProfile={removeProfile}
-                deletingId={deletingId}
-                disabled={locked}
-                notify={push}
-              />
-
-              <SettingsPanel
-                mode={mode}
-                count={count}
-                onCountChange={setCount}
-                quality={quality}
-                onQualityChange={setQuality}
-                profileName={activeProfile?.name ?? null}
-                disabled={!canGenerate}
-                submitting={launching}
-                disabledReason={disabledReason}
-                onGenerate={handleGenerate}
-              />
-            </div>
-          </aside>
-        </div>
-
-        <div className="mt-9">
-          <ShortsGallery
-            history={history}
-            displayJob={displayJob}
-            selectedJobId={selectedArchive?.id ?? null}
-            onSelectJob={(id) => setSelectedHistoryId(id)}
-            processingJob={processingJob}
-            onRetry={handleRetry}
-            onStart={startWorkspace}
-            onClose={handleCloseResults}
-          />
-        </div>
-      </main>
-
-      <footer className="border-t border-white/[0.055]">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-3 px-4 py-6 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <p className="text-[11px] text-muted">
-            ShortMaker IA · Studio de création de Shorts · v2.0.0
-          </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  status?.operational ? "bg-green-400" : "bg-amber-400"
-                }`}
-              />
-              {status?.operational ? "Tous les services sont opérationnels" : "Services partiels"}
-            </span>
-            <span className="hidden h-3 w-px bg-white/10 sm:block" />
-            <span>Vos sources en local · Format 9:16</span>
-            <span className="hidden h-3 w-px bg-white/10 sm:block" />
-            <a
-              href={mediaUrl("/docs")}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 transition hover:text-ink"
+            <Link
+              href="/studio"
+              className="btn-primary mt-8 inline-flex h-12 items-center gap-2.5 rounded-xl px-5 text-sm font-semibold text-accent-ink"
             >
-              API
-              <ArrowRight className="h-3 w-3" />
-            </a>
-          </div>
-        </div>
-      </footer>
+              Ouvrir le studio
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </section>
+        </main>
 
-      <ToastViewport items={toasts} onDismiss={dismiss} />
-    </div>
+        <footer className="border-t border-line">
+          <div className="mx-auto flex max-w-[1120px] px-4 py-6 text-[12px] text-muted sm:px-8">
+            ShortMaker · Studio de création de Shorts
+          </div>
+        </footer>
+      </div>
+    </HeroMotion>
   );
 }

@@ -6,16 +6,25 @@ import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
 import { Film, ImagePlus, ShieldCheck, Sparkles, UploadCloud } from "./icons";
 
-export const MAX_FILE_BYTES = 3 * 1024 * 1024 * 1024;
+export const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024;
 const ACCEPTED_EXTENSIONS = [".mp4", ".mov", ".m4v", ".mkv", ".webm"];
 
-export function validateVideoFile(file: File): string | null {
+export function uploadLimitLabel(bytes: number): string {
+  const gigabytes = bytes / 1024 ** 3;
+  if (Number.isInteger(gigabytes)) return `${gigabytes} Go`;
+  return formatBytes(bytes);
+}
+
+export function validateVideoFile(
+  file: File,
+  maxBytes: number = MAX_FILE_BYTES,
+): string | null {
   const extension = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
   if (!ACCEPTED_EXTENSIONS.includes(extension)) {
     return "Format non supporté. Importez un fichier MP4, MOV, MKV ou WebM.";
   }
-  if (file.size > MAX_FILE_BYTES) {
-    return `Fichier trop volumineux (${formatBytes(file.size)}). La limite est de 3 Go.`;
+  if (file.size > maxBytes) {
+    return `Fichier trop volumineux (${formatBytes(file.size)}). La limite est de ${uploadLimitLabel(maxBytes)}.`;
   }
   if (file.size === 0) {
     return "Ce fichier est vide.";
@@ -27,10 +36,12 @@ export function UploadZone({
   onFile,
   onError,
   disabled,
+  maxFileBytes = MAX_FILE_BYTES,
 }: {
   onFile: (file: File) => void;
   onError: (message: string) => void;
   disabled?: boolean;
+  maxFileBytes?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -39,7 +50,7 @@ export function UploadZone({
   const accept = (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
-    const error = validateVideoFile(file);
+    const error = validateVideoFile(file, maxFileBytes);
     if (error) {
       onError(error);
       return;
@@ -86,8 +97,8 @@ export function UploadZone({
       className={cn(
         "upload-stage group relative flex min-h-[360px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border px-5 py-10 text-center transition-all duration-300 sm:min-h-[420px]",
         dragging
-          ? "drop-glow border-purple-400/70 bg-purple-500/[0.07]"
-          : "border-purple-400/30 hover:border-purple-400/65",
+          ? "drop-glow border-accent/70 bg-accent/15"
+          : "border-accent/30 hover:border-accent/60",
         disabled && "cursor-not-allowed opacity-60",
       )}
     >
@@ -119,7 +130,7 @@ export function UploadZone({
         meilleurs moments et les transforme en Shorts verticaux.
       </p>
 
-      <span className="btn-primary relative z-10 mt-6 inline-flex h-11 items-center gap-2.5 rounded-xl px-5 text-sm font-semibold text-canvas transition group-hover:brightness-110">
+      <span className="btn-primary relative z-10 mt-6 inline-flex h-11 items-center gap-2.5 rounded-xl px-5 text-sm font-semibold text-accent-ink transition group-hover:brightness-110">
         <UploadCloud className="h-4 w-4" />
         Sélectionner une vidéo
       </span>
@@ -140,7 +151,7 @@ export function UploadZone({
       </div>
 
       <p className="relative z-10 mt-4 text-[11px] text-muted">
-        MP4, MOV, MKV, WebM · jusqu&apos;à 3 Go
+        MP4, MOV, MKV, WebM · jusqu&apos;à {uploadLimitLabel(maxFileBytes)}
       </p>
     </div>
   );

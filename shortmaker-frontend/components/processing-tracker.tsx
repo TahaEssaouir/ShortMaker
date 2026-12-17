@@ -138,17 +138,17 @@ export function ProcessingTracker({
     <div className="glass panel-sheen animate-fade-up overflow-hidden rounded-2xl">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px hairline" />
 
-      <div className="border-b border-white/[0.06] px-5 py-5 sm:px-6">
+      <div className="border-b border-line px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <span
               className={cn(
                 "relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border",
                 succeeded
-                  ? "border-green-400/25 bg-green-500/10 text-green-300"
+                  ? "border-green-400/25 bg-green-500/10 text-ok"
                   : failed
-                    ? "border-red-400/25 bg-red-500/10 text-red-300"
-                    : "border-purple-400/25 bg-purple-500/10 text-purple-300",
+                    ? "border-red-400/25 bg-red-500/10 text-bad"
+                    : "border-accent/30 bg-accent/15 text-accent-text",
               )}
             >
               {!terminal ? (
@@ -189,7 +189,7 @@ export function ProcessingTracker({
               )}
               {live ? "Temps réel" : "Suivi auto"}
             </Badge>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 font-mono text-[11px] text-muted">
               <Loader className={cn("h-3 w-3", terminal && "hidden")} />
               {formatClock(elapsed)}
             </span>
@@ -237,7 +237,7 @@ export function ProcessingTracker({
                 <span
                   className={cn(
                     "absolute left-[15px] top-8 h-[calc(100%-1.5rem)] w-px",
-                    status === "done" ? "bg-green-400/30" : "bg-white/[0.08]",
+                    status === "done" ? "bg-green-400/30" : "bg-raised-strong",
                   )}
                 />
               ) : null}
@@ -245,12 +245,12 @@ export function ProcessingTracker({
                 className={cn(
                   "relative z-10 mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border text-[11px] font-semibold transition",
                   status === "done"
-                    ? "border-green-400/30 bg-green-500/12 text-green-300"
+                    ? "border-green-400/30 bg-green-500/12 text-ok"
                     : status === "active"
-                      ? "border-purple-400/40 bg-purple-500/15 text-purple-200 shadow-[0_0_0_4px_rgba(168,85,247,0.08)]"
+                      ? "border-accent/40 bg-accent/20 text-accent-text shadow-[0_0_0_4px_rgba(127,224,184,0.16)]"
                       : status === "error"
-                        ? "border-red-400/35 bg-red-500/12 text-red-300"
-                        : "border-white/10 bg-white/[0.03] text-muted",
+                        ? "border-red-400/35 bg-red-500/12 text-bad"
+                        : "border-line bg-raised text-muted",
                 )}
               >
                 {status === "done" ? (
@@ -279,11 +279,11 @@ export function ProcessingTracker({
                     className={cn(
                       "font-mono text-[11px] tabular-nums",
                       status === "done"
-                        ? "text-green-300/80"
+                        ? "text-ok/80"
                         : status === "active"
-                          ? "text-purple-300"
+                          ? "text-accent-text"
                           : status === "error"
-                            ? "text-red-300"
+                            ? "text-bad"
                             : "text-muted",
                     )}
                   >
@@ -309,11 +309,11 @@ export function ProcessingTracker({
         })}
       </ol>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] px-5 py-4 sm:px-6">
-        <span className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-1 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4 sm:px-6">
+        <span className="rounded-md border border-line bg-raised px-2 py-1 text-xs text-muted">
           {QUALITY_LABELS[job.options.quality] ?? job.options.quality}
         </span>
-        <span className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-1 text-xs text-muted">
+        <span className="rounded-md border border-line bg-raised px-2 py-1 text-xs text-muted">
           9:16 · {job.mode === "face" ? "Focus visage" : "Auto"}
         </span>
 
@@ -326,15 +326,15 @@ export function ProcessingTracker({
             </Button>
             <a
               href={`#resultats`}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-3.5 text-[13px] font-medium text-ink transition hover:border-white/20 hover:bg-white/[0.08]"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-raised px-3.5 text-[13px] font-medium text-ink transition hover:border-line hover:bg-raised-strong"
             >
-              <FolderDown className="h-4 w-4 text-purple-300" />
+              <FolderDown className="h-4 w-4 text-accent-text" />
               Voir les Shorts
             </a>
             {job.result ? (
               <a
                 href={mediaUrl(job.result.download_url)}
-                className="btn-primary inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3.5 text-[13px] font-semibold text-canvas transition hover:brightness-110"
+                className="btn-primary inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3.5 text-[13px] font-semibold text-accent-ink transition hover:brightness-110"
               >
                 <Download className="h-4 w-4" />
                 Tout télécharger
@@ -343,7 +343,7 @@ export function ProcessingTracker({
           </>
         ) : failed ? (
           <>
-            <p className="w-full text-[12px] leading-relaxed text-red-300 sm:w-auto sm:max-w-md">
+            <p className="w-full text-[12px] leading-relaxed text-bad sm:w-auto sm:max-w-md">
               {job.error ?? "Une erreur inattendue est survenue."}
             </p>
             <Button size="sm" variant="ghost" onClick={onReset}>

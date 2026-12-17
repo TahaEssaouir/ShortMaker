@@ -1,0 +1,1 @@
+import{n as e}from"./Index-CG0Tngnr.js";export{e as WebGLRenderer};

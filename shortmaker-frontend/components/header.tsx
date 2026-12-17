@@ -14,9 +14,9 @@ import {
   LogoMark,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   X,
 } from "./icons";
+import { ThemeToggle } from "./theme-toggle";
 import { Badge, Button, Modal } from "./ui";
 
 function StatusPill({
@@ -46,18 +46,18 @@ function StatusPill({
       className={cn(
         "group inline-flex min-h-11 items-center gap-2.5 rounded-full border py-1.5 pl-2.5 pr-3.5 text-[12px] font-medium transition",
         loading
-          ? "border-white/10 bg-white/[0.04] text-muted"
+          ? "border-line bg-raised text-muted"
           : offline
-            ? "border-red-400/20 bg-red-500/[0.08] text-red-200 hover:bg-red-500/[0.13]"
+            ? "border-red-400/30 bg-red-500/10 text-ink hover:bg-red-500/15"
             : operational
-              ? "border-green-400/20 bg-green-500/[0.08] text-green-200 hover:bg-green-500/[0.13]"
-              : "border-amber-400/20 bg-amber-500/[0.08] text-amber-200 hover:bg-amber-500/[0.13]",
+              ? "border-accent/40 bg-accent/20 text-ink hover:bg-accent/30"
+              : "border-amber-400/30 bg-amber-500/10 text-ink hover:bg-amber-500/15",
       )}
       aria-label={label}
     >
       <span className="relative flex h-2 w-2">
         {operational && !loading && !offline ? (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-60" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
         ) : null}
         <span
           className={cn(
@@ -67,8 +67,8 @@ function StatusPill({
               : offline
                 ? "bg-red-400"
                 : operational
-                  ? "bg-green-400"
-                  : "bg-amber-400",
+                  ? "bg-accent"
+                  : "bg-amber-500",
           )}
         />
       </span>
@@ -91,7 +91,7 @@ function ServiceRow({
   pending?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 rounded-xl border border-white/[0.055] bg-white/[0.02] px-4 py-3.5">
+    <div className="flex items-start justify-between gap-4 rounded-xl border border-line bg-raised px-4 py-3.5">
       <div className="min-w-0">
         <p className="text-sm font-medium text-ink">{label}</p>
         <p className="mt-0.5 truncate text-xs text-muted">{detail}</p>
@@ -121,11 +121,13 @@ export function Header({
   loading,
   offline = false,
   onRefresh,
+  page = "studio",
 }: {
   status: SystemStatus | null;
   loading: boolean;
   offline?: boolean;
   onRefresh: () => Promise<void>;
+  page?: "home" | "studio";
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -141,30 +143,37 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/[0.055] bg-canvas/72 backdrop-blur-2xl">
+      <header className="reveal-header sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:px-8 lg:px-10">
           <Link href="/" className="group flex items-center gap-3">
-            <LogoMark className="h-9 w-9 shrink-0 rounded-[11px] shadow-[0_10px_30px_-10px_rgba(168,85,247,0.8)] transition group-hover:shadow-[0_12px_36px_-8px_rgba(168,85,247,0.9)]" />
+            <LogoMark className="h-9 w-9 shrink-0 rounded-[11px]" />
             <span className="flex flex-col leading-none">
-              <span className="font-display text-[15px] font-bold tracking-[-0.03em] text-ink">
-                ShortMaker <span className="text-purple-300">IA</span>
+              <span className="font-display text-[17px] font-medium tracking-[-0.03em] text-ink">
+                ShortMaker
               </span>
-              <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.22em] text-muted">
+              <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.18em] text-muted">
                 Studio de création
               </span>
             </span>
           </Link>
 
-          <div className="ml-2 hidden items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted lg:inline-flex">
-            <Sparkles className="h-3 w-3 text-purple-300" />
-            v2.0
-          </div>
-
           <nav aria-label="Navigation du studio" className="ml-auto mr-2 hidden items-center gap-5 text-sm text-muted md:flex">
-            <a href="#workspace" className="hover:text-ink">Espace de travail</a>
-            <a href="#resultats" className="hover:text-ink">Résultats</a>
+            {page === "home" ? (
+              <>
+                <a href="#etapes" className="hover:text-ink">Étapes</a>
+                <Link href="/studio" className="hover:text-ink">Studio</Link>
+              </>
+            ) : (
+              <>
+                <Link href="/" className="hover:text-ink">Accueil</Link>
+                <a href="#workspace" className="hover:text-ink">Espace de travail</a>
+                <a href="#resultats" className="hover:text-ink">Résultats</a>
+              </>
+            )}
           </nav>
           <div className="flex-1 md:hidden" />
+
+          <ThemeToggle />
 
           <StatusPill
             status={status}
@@ -235,7 +244,7 @@ export function Header({
         </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-white/[0.055] bg-white/[0.02] p-4">
+          <div className="rounded-xl border border-line bg-raised p-4">
             <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
               <Cpu className="h-3.5 w-3.5" /> Stockage disponible
             </p>
@@ -246,7 +255,7 @@ export function Header({
               {status?.storage.output_dir ?? "Dossier de sortie inconnu"}
             </p>
           </div>
-          <div className="rounded-xl border border-white/[0.055] bg-white/[0.02] p-4">
+          <div className="rounded-xl border border-line bg-raised p-4">
             <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
               <ShieldCheck className="h-3.5 w-3.5" /> Seuil de reconnaissance
             </p>
@@ -259,7 +268,7 @@ export function Header({
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl border border-white/[0.055] bg-white/[0.02] px-4 py-3">
+        <div className="mt-4 rounded-xl border border-line bg-raised px-4 py-3">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
             Point d&apos;accès API
           </p>
@@ -269,7 +278,7 @@ export function Header({
         </div>
 
         {status?.engine.error ? (
-          <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-500/[0.07] px-4 py-3 text-xs leading-relaxed text-amber-200">
+          <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-500/[0.07] px-4 py-3 text-xs leading-relaxed text-warn">
             {status.engine.error}
           </p>
         ) : null}

@@ -149,9 +149,105 @@ export interface CreateJobInput {
   quality: Quality;
 }
 
-export async function createJob(input: CreateJobInput): Promise<Job> {
+interface UploadSession {
+  upload_id: string;
+  chunk_size: number;
+  received: number;
+  size: number;
+}
+
+async function readUploadStatus(uploadId: string): Promise<UploadSession> {
+  return request<UploadSession>(`/api/uploads/${uploadId}`);
+}
+
+async function putUploadChunk(
+  uploadId: string,
+  offset: number,
+  chunk: Blob,
+): Promise<number> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    try {
+      const response = await fetch(
+        `${API_URL}/api/uploads/${uploadId}?offset=${offset}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: chunk,
+          cache: "no-store",
+        },
+      );
+      if (response.ok) {
+        const payload = (await response.json()) as { received: number };
+        return payload.received;
+      }
+      if (response.status === 409) {
+        const status = await readUploadStatus(uploadId);
+        return status.received;
+      }
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      const { message } = extractError(payload);
+      throw new ApiError(message, response.status, payload);
+    } catch (error) {
+      lastError = error;
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        throw error;
+      }
+      try {
+        const status = await readUploadStatus(uploadId);
+        if (status.received > offset) return status.received;
+      } catch {
+        // The status check failed too; retry the chunk.
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(15000, 1000 * 2 ** attempt)),
+      );
+    }
+  }
+  if (lastError instanceof ApiError) throw lastError;
+  throw new ApiError(
+    "L'envoi de la vidéo a été interrompu. Vérifiez la connexion puis relancez la génération.",
+    0,
+  );
+}
+
+export async function createJob(
+  input: CreateJobInput,
+  onProgress?: (sent: number, total: number) => void,
+): Promise<Job> {
+  const session = await request<UploadSession>("/api/uploads", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: input.file.name,
+      size: input.file.size,
+    }),
+  });
+
+  const chunkSize = session.chunk_size || 8 * 1024 * 1024;
+  let offset = session.received;
+  onProgress?.(offset, input.file.size);
+
+  while (offset < input.file.size) {
+    const end = Math.min(input.file.size, offset + chunkSize);
+    const received = await putUploadChunk(
+      session.upload_id,
+      offset,
+      input.file.slice(offset, end),
+    );
+    if (received <= offset) {
+      throw new ApiError("L'envoi de la vidéo n'avance plus.", 0);
+    }
+    offset = received;
+    onProgress?.(offset, input.file.size);
+  }
+
   const form = new FormData();
-  form.append("file", input.file, input.file.name);
   form.append("mode", input.mode);
   if (input.mode === "face" && input.profileId) {
     form.append("profile_id", input.profileId);
@@ -159,10 +255,10 @@ export async function createJob(input: CreateJobInput): Promise<Job> {
   form.append("count", String(input.count));
   form.append("subtitle_style", input.subtitleStyle);
   form.append("quality", input.quality);
-  const data = await request<{ job: Job }>("/api/jobs", {
-    method: "POST",
-    body: form,
-  });
+  const data = await request<{ job: Job }>(
+    `/api/uploads/${session.upload_id}/complete`,
+    { method: "POST", body: form },
+  );
   return data.job;
 }
 

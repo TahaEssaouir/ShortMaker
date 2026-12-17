@@ -14,6 +14,7 @@ from ..config import (
     GEMINI_API_KEY,
     GROQ_API_KEY,
     MAX_HIGHLIGHTS,
+    MAX_UPLOAD_BYTES,
     OPENROUTER_API_KEY,
     OUTPUT_DIR,
     QUALITY_PRESETS,
@@ -89,4 +90,5 @@ def configuration() -> dict:
             {"id": "none", "label": "Sans sous-titres"},
         ],
         "format": "9:16",
+        "max_upload_bytes": MAX_UPLOAD_BYTES,
     }

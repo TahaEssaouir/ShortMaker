@@ -48,7 +48,7 @@ export function VideoPreview({
       <div className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-green-400/20 bg-green-500/10 text-green-300">
+            <span className="grid h-8 w-8 place-items-center rounded-lg border border-green-400/20 bg-green-500/10 text-ok">
               <Check className="h-4 w-4" />
             </span>
             <div>
@@ -66,7 +66,7 @@ export function VideoPreview({
           </Badge>
         </div>
 
-        <div className="relative overflow-hidden rounded-xl border border-white/10 bg-black">
+        <div className="relative overflow-hidden rounded-xl border border-line bg-black">
           <video
             ref={videoRef}
             poster={thumbnail ?? undefined}
@@ -75,8 +75,8 @@ export function VideoPreview({
             playsInline
             className="aspect-video max-h-[360px] w-full bg-black object-contain"
           />
-          <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-200 backdrop-blur-md">
-            <Film className="h-3 w-3 text-purple-300" />
+          <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-line bg-black/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-200 backdrop-blur-md">
+            <Film className="h-3 w-3 text-accent-text" />
             Aperçu source
           </div>
         </div>

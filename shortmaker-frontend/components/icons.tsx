@@ -29,13 +29,13 @@ export function LogoMark({ className, ...props }: IconProps) {
       <rect width="40" height="40" rx="12" fill="url(#sm-logo-gradient)" />
       <path
         d="M14 11.5v17l14-8.5-14-8.5Z"
-        fill="white"
+        fill="#12234A"
         fillOpacity="0.94"
       />
       <path
         d="M28 8v6M31 11h-6"
-        stroke="white"
-        strokeOpacity="0.65"
+        stroke="#12234A"
+        strokeOpacity="0.7"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
@@ -48,9 +48,8 @@ export function LogoMark({ className, ...props }: IconProps) {
           y2="40"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#A855F7" />
-          <stop offset="0.55" stopColor="#8547C2" />
-          <stop offset="1" stopColor="#A855F7" />
+          <stop stopColor="#7FE0B8" />
+          <stop offset="1" stopColor="#5FCBAA" />
         </linearGradient>
       </defs>
     </svg>
@@ -367,6 +366,23 @@ export function CircleHelp(props: IconProps) {
     <svg {...base(props)}>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M9.5 9.2a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.2 1-1.2 1.9M12 17h.01" />
+    </svg>
+  );
+}
+
+export function Sun(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v1.6M12 19.4V21M4.2 4.2l1.1 1.1M18.7 18.7l1.1 1.1M3 12h1.6M19.4 12H21M4.2 19.8l1.1-1.1M18.7 5.3l1.1-1.1" />
+    </svg>
+  );
+}
+
+export function Moon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M15.2 4.2A7.6 7.6 0 1 0 19.8 15 6.2 6.2 0 0 1 15.2 4.2Z" />
     </svg>
   );
 }

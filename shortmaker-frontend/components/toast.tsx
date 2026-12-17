@@ -59,18 +59,18 @@ const TONE_STYLES: Record<
 > = {
   success: {
     icon: Check,
-    ring: "border-green-400/25 bg-green-500/[0.09] text-green-300",
-    iconClass: "text-green-300",
+    ring: "border-green-400/25 bg-green-500/[0.09] text-ok",
+    iconClass: "text-ok",
   },
   error: {
     icon: X,
-    ring: "border-red-400/25 bg-red-500/[0.09] text-red-300",
-    iconClass: "text-red-300",
+    ring: "border-red-400/25 bg-red-500/[0.09] text-bad",
+    iconClass: "text-bad",
   },
   info: {
     icon: Info,
-    ring: "border-purple-400/25 bg-purple-500/[0.09] text-purple-300",
-    iconClass: "text-purple-300",
+    ring: "border-accent/30 bg-accent/[0.09] text-accent-text",
+    iconClass: "text-accent-text",
   },
 };
 
@@ -111,7 +111,7 @@ export function ToastViewport({
             <button
               type="button"
               onClick={() => onDismiss(item.id)}
-              className="rounded-md p-1 text-muted transition hover:bg-white/[0.06] hover:text-ink"
+              className="rounded-md p-1 text-muted transition hover:bg-raised-strong hover:text-ink"
               aria-label="Fermer la notification"
             >
               <X className="h-3.5 w-3.5" />

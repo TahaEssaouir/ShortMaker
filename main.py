@@ -88,7 +88,16 @@ async def process_podcast(file: UploadFile = File(...)) -> dict:
             while chunk := await file.read(1024 * 1024):
                 size += len(chunk)
                 if size > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail="Fichier trop volumineux.")
+                    megabytes = MAX_UPLOAD_BYTES // (1024 * 1024)
+                    label = (
+                        f"{megabytes // 1024} Go"
+                        if megabytes >= 1024 and megabytes % 1024 == 0
+                        else f"{megabytes} Mo"
+                    )
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Fichier trop volumineux. La limite est de {label}.",
+                    )
                 handle.write(chunk)
         await file.close()
         if size == 0:
