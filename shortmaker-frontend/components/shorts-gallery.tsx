@@ -2,11 +2,12 @@
 
 import { mediaUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDuration, scoreLabel } from "@/lib/format";
+import { formatClock, formatDate, formatDuration, scoreLabel } from "@/lib/format";
 import type { Job, ShortClip } from "@/lib/types";
 import {
   AlertTriangle,
   ChevronDown,
+  Clock,
   Download,
   Film,
   FolderDown,
@@ -29,7 +30,70 @@ function scoreTone(score: number): string {
   return "border-line bg-black/50 text-zinc-200";
 }
 
-function ShortCard({ clip, index }: { clip: ShortClip; index: number }) {
+function hasSourcePosition(clip: ShortClip): boolean {
+  return (
+    Number.isFinite(clip.start) &&
+    Number.isFinite(clip.end) &&
+    clip.end > clip.start
+  );
+}
+
+function SourcePosition({
+  clip,
+  sourceDuration,
+}: {
+  clip: ShortClip;
+  sourceDuration?: number;
+}) {
+  if (!hasSourcePosition(clip)) return null;
+
+  const total =
+    sourceDuration && Number.isFinite(sourceDuration) && sourceDuration > 0
+      ? sourceDuration
+      : null;
+  const left = total ? Math.min(100, Math.max(0, (clip.start / total) * 100)) : 0;
+  const width = total
+    ? Math.min(100 - left, Math.max(2, ((clip.end - clip.start) / total) * 100))
+    : 0;
+  const range = `${formatClock(clip.start)} → ${formatClock(clip.end)}`;
+
+  return (
+    <div className="rounded-lg border border-line bg-raised px-2.5 py-2">
+      <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+        <Clock className="h-3 w-3 text-accent-text" />
+        Dans la vidéo importée
+      </p>
+      <p className="mt-1 font-mono text-[12px] text-ink">
+        {range}
+        {total ? (
+          <span className="text-muted"> · sur {formatClock(total)}</span>
+        ) : null}
+      </p>
+      {total ? (
+        <div
+          className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-raised-strong"
+          role="img"
+          aria-label={`Ce Short se trouve de ${formatClock(clip.start)} à ${formatClock(clip.end)} dans la vidéo importée, d’une durée de ${formatClock(total)}.`}
+        >
+          <span
+            className="absolute inset-y-0 rounded-full bg-accent"
+            style={{ left: `${left}%`, width: `${width}%` }}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ShortCard({
+  clip,
+  index,
+  sourceDuration,
+}: {
+  clip: ShortClip;
+  index: number;
+  sourceDuration?: number;
+}) {
   return (
     <article
       className="group animate-fade-up overflow-hidden rounded-2xl border border-line bg-raised transition-all duration-300 hover:-translate-y-0.5 hover:border-line "
@@ -71,6 +135,7 @@ function ShortCard({ clip, index }: { clip: ShortClip; index: number }) {
         >
           {clip.title}
         </h3>
+        <SourcePosition clip={clip} sourceDuration={sourceDuration} />
         <div className="flex items-center justify-between gap-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -181,8 +246,9 @@ export function ShortsGallery({
             ) : null}
           </div>
           <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted">
-            Chaque Short est recadré en 9:16, sous-titré et prêt à publier.
-            Téléchargez-les individuellement ou en archive ZIP.
+            Chaque Short est recadré en 9:16 et indique à quel moment il a été
+            pris dans la vidéo importée. Téléchargez-les individuellement ou en
+            archive ZIP.
           </p>
         </div>
 
@@ -269,7 +335,12 @@ export function ShortsGallery({
       ) : clips.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {clips.map((clip, index) => (
-            <ShortCard key={clip.id} clip={clip} index={index} />
+            <ShortCard
+              key={clip.id}
+              clip={clip}
+              index={index}
+              sourceDuration={result?.video.duration ?? displayJob?.options.source_duration}
+            />
           ))}
         </div>
       ) : (
