@@ -4,7 +4,7 @@ import asyncio
 
 from fastapi import APIRouter, HTTPException
 
-from app.compressor.models.video import AnalyzeResponse
+from app.compressor.schemas.video import AnalyzeResponse
 from app.compressor.services.compression_service import recommend
 from app.compressor.services.ffprobe_service import ProbeError, analyze
 from app.compressor.services.storage_service import registry

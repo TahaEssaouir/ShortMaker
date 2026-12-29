@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Optional
 
 from app.compressor.config import settings
-from app.compressor.models.video import AnalyzeResponse
+from app.compressor.schemas.video import AnalyzeResponse
 from app.compressor.utils.file_utils import clear_directory, remove_path
 
 if TYPE_CHECKING:

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.compressor.config import settings
-from app.compressor.models.video import QualityReport, QualitySample, VerificationCheck
+from app.compressor.schemas.video import QualityReport, QualitySample, VerificationCheck
 from app.compressor.services.ffmpeg_service import FFmpegProcess, capabilities, run_quick
 from app.compressor.services.ffprobe_service import ProbeError, describe_pix_fmt, run_ffprobe
 from app.compressor.utils.file_utils import remove_path

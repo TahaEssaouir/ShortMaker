@@ -8,7 +8,7 @@ from typing import BinaryIO
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.compressor.config import settings
-from app.compressor.models.video import UploadInitRequest, UploadState
+from app.compressor.schemas.video import UploadInitRequest, UploadState
 from app.compressor.services.compression_service import recommend
 from app.compressor.services.ffprobe_service import ProbeError, analyze
 from app.compressor.services.storage_service import VideoSession, new_id, registry

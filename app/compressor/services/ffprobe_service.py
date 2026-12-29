@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from app.compressor.config import settings
-from app.compressor.models.video import AudioStreamInfo, CanonInfo, HdrInfo, VideoAnalysis
+from app.compressor.schemas.video import AudioStreamInfo, CanonInfo, HdrInfo, VideoAnalysis
 
 
 class ProbeError(Exception):

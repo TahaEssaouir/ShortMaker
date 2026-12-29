@@ -5,7 +5,7 @@ import asyncio
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from app.compressor.config import settings
-from app.compressor.models.video import CompressionPlan, CompressionSettings, JobSnapshot
+from app.compressor.schemas.video import CompressionPlan, CompressionSettings, JobSnapshot
 from app.compressor.services.compression_service import build_plan, start_job
 from app.compressor.services.ffmpeg_service import FFmpegError
 from app.compressor.services.storage_service import registry

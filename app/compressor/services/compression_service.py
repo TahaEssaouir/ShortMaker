@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.compressor.config import settings
-from app.compressor.models.video import (
+from app.compressor.schemas.video import (
     AnalyzeResponse,
     Codec,
     CompressionPlan,
