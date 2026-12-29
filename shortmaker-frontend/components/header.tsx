@@ -127,7 +127,7 @@ export function Header({
   loading: boolean;
   offline?: boolean;
   onRefresh: () => Promise<void>;
-  page?: "home" | "studio";
+  page?: "home" | "studio" | "compression";
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -145,9 +145,9 @@ export function Header({
     <>
       <header className="reveal-header sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:px-8 lg:px-10">
-          <Link href="/" className="group flex items-center gap-3">
+          <Link href="/" aria-label="ShortMaker, accueil" className="group flex items-center gap-3">
             <LogoMark className="h-9 w-9 shrink-0 rounded-[11px]" />
-            <span className="flex flex-col leading-none">
+            <span className={cn("flex flex-col leading-none", page !== "home" && "max-[420px]:hidden")}>
               <span className="font-display text-[17px] font-medium tracking-[-0.03em] text-ink">
                 ShortMaker
               </span>
@@ -162,16 +162,33 @@ export function Header({
               <>
                 <a href="#etapes" className="hover:text-ink">Étapes</a>
                 <Link href="/studio" className="hover:text-ink">Studio</Link>
+                <Link href="/compression" className="hover:text-ink">Compression</Link>
+              </>
+            ) : page === "compression" ? (
+              <>
+                <Link href="/" className="hover:text-ink">Accueil</Link>
+                <Link href="/studio" className="hover:text-ink">Studio</Link>
+                <Link href="/compression" aria-current="page" className="font-semibold text-accent-text">Compression</Link>
               </>
             ) : (
               <>
                 <Link href="/" className="hover:text-ink">Accueil</Link>
-                <a href="#workspace" className="hover:text-ink">Espace de travail</a>
-                <a href="#resultats" className="hover:text-ink">Résultats</a>
+                <a href="#workspace" className="hidden hover:text-ink lg:inline">Espace de travail</a>
+                <a href="#resultats" className="hidden hover:text-ink lg:inline">Résultats</a>
+                <Link href="/compression" className="hover:text-ink">Compression</Link>
               </>
             )}
           </nav>
-          <div className="flex-1 md:hidden" />
+          <div className="flex flex-1 justify-end md:hidden">
+            {page !== "home" ? (
+              <Link
+                href={page === "compression" ? "/studio" : "/compression"}
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-3 text-[12px] font-medium text-ink"
+              >
+                {page === "compression" ? "Studio" : "Compresser"}
+              </Link>
+            ) : null}
+          </div>
 
           <ThemeToggle />
 

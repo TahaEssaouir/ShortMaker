@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { Compress } from "@/components/compressor/icons";
 import { Header } from "@/components/header";
 import { HeroMotion } from "@/components/hero-motion";
 import { ArrowRight } from "@/components/icons";
@@ -75,6 +76,13 @@ export default function HomePage() {
                 Générer mes Shorts
                 <ArrowRight className="h-4 w-4" />
               </Link>
+              <Link
+                href="/compression"
+                className="inline-flex h-12 items-center gap-2.5 rounded-xl border border-line bg-raised px-5 text-sm font-medium text-ink transition hover:bg-raised-strong"
+              >
+                <Compress className="h-4 w-4 text-accent-text" />
+                Compresser une vidéo
+              </Link>
               <a
                 href="#etapes"
                 className="inline-flex h-12 items-center rounded-xl border border-line bg-raised px-5 text-sm font-medium text-ink transition hover:bg-raised-strong"
@@ -120,6 +128,24 @@ export default function HomePage() {
               className="btn-primary mt-8 inline-flex h-12 items-center gap-2.5 rounded-xl px-5 text-sm font-semibold text-accent-ink"
             >
               Ouvrir le studio
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </section>
+
+          <section className="glass mt-16 flex flex-col gap-5 rounded-2xl p-6 sm:mt-24 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div className="max-w-xl">
+              <h2 className="font-display text-[26px] font-medium tracking-[-0.03em] text-ink sm:text-[30px]">
+                Allégez aussi vos vidéos sources
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
+                Le compresseur analyse chaque vidéo, propose un profil adapté et mesure la qualité obtenue. Plusieurs fichiers peuvent être traités à la suite.
+              </p>
+            </div>
+            <Link
+              href="/compression"
+              className="inline-flex h-12 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-accent/40 bg-accent/15 px-5 text-sm font-semibold text-ink transition hover:bg-accent/25"
+            >
+              Ouvrir le compresseur
               <ArrowRight className="h-4 w-4" />
             </Link>
           </section>

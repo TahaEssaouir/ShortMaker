@@ -21,6 +21,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from app import db
+from app.compressor import compressor_lifespan
+from app.compressor import router as compressor_router
 from app.config import ALLOWED_ORIGINS, MAX_UPLOAD_BYTES, OUTPUT_DIR, TMP_DIR
 from app.routers import faces, jobs, system
 from app.services import jobs as job_service
@@ -30,7 +32,8 @@ from app.services.media import MediaError, probe_video, zip_folder
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init_db()
-    yield
+    async with compressor_lifespan():
+        yield
 
 
 db.init_db()
@@ -48,11 +51,13 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 app.include_router(system.router)
 app.include_router(faces.router)
 app.include_router(jobs.router)
+app.include_router(compressor_router)
 
 app.mount(
     "/generated-shorts",

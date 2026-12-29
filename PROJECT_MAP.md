@@ -25,8 +25,11 @@ app/
     faces.py                Profils et photos de référence
     jobs.py                 Upload, progression, WebSocket, téléchargements
     system.py               Statut moteur IA
+  compressor/               Compression vidéo (upload, analyse, encodage, qualité)
 shortmaker-frontend/        Next.js App Router + Tailwind 4
-  app/page.tsx              Orchestrateur du studio
+  app/page.tsx              Accueil
+  app/studio/page.tsx       Orchestrateur du studio
+  app/compression/page.tsx  Compresseur vidéo (components/compressor/)
   components/               UI (uistyles, panneaux, galerie, toasts)
   hooks/                    API hooks (jobs, profils, statut)
   lib/                      Client REST/WS, types, helpers vidéo
@@ -122,6 +125,23 @@ tests/                      Vérifications de non-régression ciblées
   frontend.
 - **Tests** : `tests/test_jobs_memory_store.py` vérifie l'absence d'API
   jobs en DB et le round-trip du store mémoire.
+
+## Modification du 2026-12-29 (compression vidéo)
+
+- **Module intégré** : `app/compressor/` reprend Smart Video Compressor
+  (analyse FFprobe, profils Quality First / Balanced / Maximum Compression,
+  HEVC / AV1 / H.264, vérification VMAF ou SSIM, captures de comparaison).
+- **API** : `/api/compressor/system`, `/api/compressor/videos/*`,
+  `/api/compressor/jobs/*` et WebSocket `/api/ws/compressor/{id}`.
+- **Sans base de données** : sessions et tâches en mémoire, fichiers
+  temporaires dans `data/compressor/`, nettoyage automatique.
+- **Hébergement** : même limite que le studio (`SHORTMAKER_MAX_UPLOAD_MB`,
+  10 Go) et fragments de 8 Mo. Sur Hugging Face Spaces (`SPACE_ID`), le
+  stockage est plafonné à 35 Go, les presets par défaut sont plus rapides et
+  la détection d'encodeurs matériels est désactivée. Options
+  `SHORTMAKER_COMPRESSOR_*` dans `app/compressor/config.py`.
+- **Interface** : page `/compression`, import multiple, file de compression,
+  reprise après rechargement via `sessionStorage`.
 
 ## Déprécié / en attente
 
